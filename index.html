@@ -74,6 +74,25 @@
 // Public publishable key only. Never place a Supabase service-role/secret key in a browser app.
 const SUPABASE_URL='https://kutbzvvsehbrmrjdmpoz.supabase.co';
 const SUPABASE_KEY='sb_publishable_hWJlPvjM9XKDcLBpFtkwHA_JSizFBE7';
+
+async function api(path){
+ const response=await fetch(SUPABASE_URL+'/rest/v1/'+path,{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}});
+ const body=await response.json().catch(()=>null);
+ if(!response.ok)throw new Error(body?.message||body?.details||body?.hint||('Databasefejl '+response.status));
+ return body;
+}
+async function apiAll(path){
+ const rows=[],batch=1000;
+ for(let offset=0;offset<100000;offset+=batch){
+  const separator=path.includes('?')?'&':'?';
+  const page=await api(path+separator+'limit='+batch+'&offset='+offset);
+  if(!Array.isArray(page))throw new Error('Databasen returnerede et ugyldigt resultat.');
+  rows.push(...page);
+  if(page.length<batch)break;
+ }
+ return rows;
+}
+
 const PAGE_SIZE=40; // Vis 40 ad gangen; resten kan bladres frem.
 const ICONS={'Hund':'🐶','Kat':'🐱','Hest':'🐴','Kanin':'🐰','Hamster':'🐹','Marsvin':'🐹','Rotte':'🐭','Fugl':'🐦','Krybdyr':'🦎','Andre dyr':'🐾'};
 const $=id=>document.getElementById(id);
