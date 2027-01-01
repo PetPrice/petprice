@@ -114,6 +114,20 @@ html{scroll-behavior:smooth;scroll-padding-top:18px}body{background:#f4f7f4;colo
 #animalTiles .animal{display:flex!important;visibility:visible!important}
 #animalTiles .animal[hidden]{display:none!important}
 @media(min-width:700px){#animalTiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Reference layout: four primary animal cards, two columns on every screen. */
+#animalTiles{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important}
+#animalTiles .animal{min-height:145px!important;padding:12px 14px!important;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;border-radius:20px;background:linear-gradient(135deg,#dff1d6,#f3faef);border:1px solid #d5e5d0}
+#animalTiles .animal-photo{flex:0 0 46%;width:46%;height:118px;border-radius:14px}
+#animalTiles .animal-label{padding-left:8px;font-size:clamp(17px,3.8vw,25px);font-weight:850;line-height:1.12}
+#animalTiles .animal:after{font-size:30px;padding-left:0}
+#animalTiles .animal[hidden]{display:none!important}
+#otherAnimalGroup{margin-top:14px}
+#otherAnimalTiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#otherAnimalTiles .animal{min-height:100px}
+#otherAnimalTiles .animal-photo{flex-basis:40%;width:40%;height:76px}
+#otherAnimalTiles .animal[hidden]{display:none!important}
+@media(max-width:420px){#animalTiles .animal{min-height:112px!important;padding:9px!important}#animalTiles .animal-photo{height:88px}#animalTiles .animal-label{font-size:18px}}
 </style></head><body><div class="shell"><header class="header"><img class="logo" src="assets/petprice-logo-original.webp" alt="PetPrice logo"><div class="slogan">Samme behandling. Forskellige priser.</div><div class="coverage">🐾 Alle dyr · Hele Danmark 🐾</div></header>
 <main class="main" id="top"><section class="hero-copy"><h1>Find den rette behandling til den rette pris</h1><p>Sammenlign verificerede priser hos dyreklinikker, dyrehospitaler og dyresaloner i Danmark.</p></section>
 <div id="animalPicker"><div class="section-kicker">START HER</div><h2>Vælg dit dyr</h2><p class="section-subtitle">Find behandlinger og sammenlign priser på tværs af Danmark.</p><section class="animals" id="animalTiles" aria-label="Vælg dyreart"><button type="button" class="animal" data-species="6769de56-ad44-41d2-b6a3-f0580a91137b" onclick="chooseSpecies(this.dataset.species)"><span class="animal-photo"><img src="https://images.unsplash.com/photo-1738001525610-fca097d68b1c?auto=format&fit=crop&w=700&q=85" alt="Hund" loading="lazy"></span><span class="animal-label">Hund</span></button><button type="button" class="animal" data-species="7b3a7536-fc4a-4143-b0f6-83656038e9a3" onclick="chooseSpecies(this.dataset.species)"><span class="animal-photo"><img src="https://images.unsplash.com/photo-1656060844125-4a0ef10362a3?auto=format&fit=crop&w=700&q=85" alt="Kat" loading="lazy"></span><span class="animal-label">Kat</span></button><button type="button" class="animal" data-species="e46abc85-a6d0-41bc-aa3f-89d76d296d33" onclick="chooseSpecies(this.dataset.species)"><span class="animal-photo"><img src="https://images.unsplash.com/photo-1598974357801-cbca100e65d3?auto=format&fit=crop&w=700&q=85" alt="Hest" loading="lazy"></span><span class="animal-label">Hest</span></button><button type="button" class="animal" data-species="7c76711b-079c-4f20-baea-71f35231a6bf" onclick="chooseSpecies(this.dataset.species)"><span class="animal-photo"><img src="https://www.cleos.de/uploads/images/kleintiere.jpg" alt="Kanin" loading="lazy"></span><span class="animal-label">Kanin</span></button><button type="button" class="animal" data-species="5a5b1429-e115-48f9-a1fe-4314e32ac7d0" onclick="chooseSpecies(this.dataset.species)"><span class="animal-photo"><img src="https://www.cleos.de/uploads/images/kleintiere.jpg" alt="Hamster" loading="lazy"></span><span class="animal-label">Hamster</span></button><button type="button" class="animal" data-species="cbbc0c1d-8500-43ca-89d3-4512ad8298fc" onclick="chooseSpecies(this.dataset.species)"><span class="animal-photo"><img src="https://www.cleos.de/uploads/images/kleintiere.jpg" alt="Marsvin" loading="lazy"></span><span class="animal-label">Marsvin</span></button><button type="button" class="animal animal-other" data-species="8aa915bf-4a91-49ca-b75e-3039a03e303d" aria-expanded="false" onclick="toggleOtherAnimals()"><span class="animal-photo"><img src="https://www.cleos.de/uploads/images/kleintiere.jpg" alt="Andre dyr" loading="lazy"></span><span class="animal-label">Andre dyr</span></button></section><div id="otherAnimalGroup" hidden><p class="section-subtitle">Vælg en dyreart</p><section class="animals" id="otherAnimalTiles" aria-label="Andre dyrearter"><button type="button" class="animal" data-species="88e311bf-ef37-4eb5-afeb-1bc91bee72dc" onclick="chooseSpecies(this.dataset.species)"><span class="emoji" aria-hidden="true">🐭</span><span>Rotte</span></button><button type="button" class="animal" data-species="48173912-12ca-40c9-a511-9eb398a7ba6b" onclick="chooseSpecies(this.dataset.species)"><span class="emoji" aria-hidden="true">🐦</span><span>Fugl</span></button><button type="button" class="animal" data-species="06526016-5533-4d71-b3ac-d113b0d95931" onclick="chooseSpecies(this.dataset.species)"><span class="emoji" aria-hidden="true">🦎</span><span>Krybdyr</span></button></section></div></div><section class="popular-section category-shortcuts" aria-label="Populære kategorier">
@@ -261,40 +275,37 @@ async function showPriceAgent(){viewMode='agent';$('count').textContent='Henter 
 
 function makeAnimalTiles(){
  const select=$('animalSelect'),tiles=$('animalTiles');
- if(!select||!tiles) return;
- if(!Array.isArray(species)||!species.length) species=FALLBACK_SPECIES;
+ if(!select||!tiles)return;
+ if(!Array.isArray(species)||!species.length)species=FALLBACK_SPECIES;
  const current=selectedSpecies;
  select.innerHTML='<option value="">Alle dyr</option>';
  tiles.innerHTML='';
- let ordered=[...species].filter(sp=>sp&&sp.id&&String(sp.name||'').trim()).sort((a,b)=>String(a.name).localeCompare(String(b.name),'da'));if(!ordered.length){ordered=[...FALLBACK_SPECIES];species=ordered;}
- const groupedNames=['Rotte','Fugl','Krybdyr'];
- const grouped=ordered.filter(sp=>groupedNames.includes(String(sp.name)));
- const main=ordered.filter(sp=>!groupedNames.includes(String(sp.name)));
- main.forEach(sp=>{
-  const id=String(sp.id),name=String(sp.name||'Andre dyr'),emoji=ICONS[name]||'🐾';
+ const byName=new Map(species.filter(sp=>sp&&sp.id&&String(sp.name||'').trim()).map(sp=>[String(sp.name).trim(),sp]));
+ const mainNames=['Hund','Kat','Andre dyr','Hest'];
+ const main=mainNames.map(name=>byName.get(name)).filter(Boolean);
+ const grouped=species.filter(sp=>sp&&sp.id&&String(sp.name||'').trim()&&!mainNames.includes(String(sp.name).trim())).sort((a,b)=>String(a.name).localeCompare(String(b.name),'da'));
+ [...main,...grouped].forEach(sp=>{
+  const id=String(sp.id),name=String(sp.name||'Andre dyr');
   const option=document.createElement('option');option.value=id;option.textContent=name;select.append(option);
-  const button=document.createElement('button');button.type='button';button.className='animal'+(current===id?' active':'');button.dataset.species=id;button.setAttribute('aria-pressed',current===id?'true':'false');button.innerHTML=animalPhoto(name);
-  if(name==='Andre dyr'){button.classList.add('animal-other');
-   button.setAttribute('aria-expanded','false');
-   button.addEventListener('click',()=>toggleOtherAnimals());
-  }else button.addEventListener('click',()=>chooseSpecies(id));
-  tiles.append(button);
  });
- grouped.forEach(sp=>{
-  const id=String(sp.id),name=String(sp.name),emoji=ICONS[name]||'🐾';
-  const option=document.createElement('option');option.value=id;option.textContent=name;select.append(option);
+ main.forEach(sp=>{
+  const id=String(sp.id),name=String(sp.name||'Andre dyr');
+  const button=document.createElement('button');button.type='button';button.className='animal'+(current===id?' active':'');button.dataset.species=id;button.setAttribute('aria-pressed',current===id?'true':'false');button.innerHTML=animalPhoto(name);
+  if(name==='Andre dyr'){button.classList.add('animal-other');button.setAttribute('aria-expanded','false');button.addEventListener('click',()=>toggleOtherAnimals());}
+  else button.addEventListener('click',()=>chooseSpecies(id));
+  tiles.append(button);
  });
  const sub=$('otherAnimalTiles');
  if(sub){
   sub.innerHTML='';
   grouped.forEach(sp=>{
-   const id=String(sp.id),name=String(sp.name),emoji=ICONS[name]||'🐾';
-   const button=document.createElement('button');button.type='button';button.className='animal'+(current===id?' active':'');button.dataset.species=id;button.setAttribute('aria-pressed',current===id?'true':'false');button.innerHTML='<span class="emoji" aria-hidden="true">'+emoji+'</span><span>'+esc(name)+'</span>';
+   const id=String(sp.id),name=String(sp.name);
+   const button=document.createElement('button');button.type='button';button.className='animal'+(current===id?' active':'');button.dataset.species=id;button.setAttribute('aria-pressed',current===id?'true':'false');button.innerHTML=animalPhoto(name);
    button.addEventListener('click',()=>chooseSpecies(id));sub.append(button);
   });
  }
  select.value=current;
- if(ordered.length){$('animalPicker').hidden=false;}
+ $('animalPicker').hidden=false;
 }
 function toggleOtherAnimals(){
  const sub=$('otherAnimalGroup'),button=$('animalTiles')?.querySelector('[data-other-toggle]');
