@@ -145,6 +145,18 @@ async function apiAll(path){
 }
 
 const PAGE_SIZE=40; // Vis 40 ad gangen; resten kan bladres frem.
+const FALLBACK_SPECIES=[
+ {id:'6769de56-ad44-41d2-b6a3-f0580a91137b',name:'Hund'},
+ {id:'7b3a7536-fc4a-4143-b0f6-83656038e9a3',name:'Kat'},
+ {id:'e46abc85-a6d0-41bc-aa3f-89d76d296d33',name:'Hest'},
+ {id:'7c76711b-079c-4f20-baea-71f35231a6bf',name:'Kanin'},
+ {id:'5a5b1429-e115-48f9-a1fe-4314e32ac7d0',name:'Hamster'},
+ {id:'cbbc0c1d-8500-43ca-89d3-4512ad8298fc',name:'Marsvin'},
+ {id:'88e311bf-ef37-4eb5-afeb-1bc91bee72dc',name:'Rotte'},
+ {id:'48173912-12ca-40c9-a511-9eb398a7ba6b',name:'Fugl'},
+ {id:'06526016-5533-4d71-b3ac-d113b0d95931',name:'Krybdyr'},
+ {id:'8aa915bf-4a91-49ca-b75e-3039a03e303d',name:'Andre dyr'}
+];
 const ICONS={'Hund':'🐶','Kat':'🐱','Hest':'🐴','Kanin':'🐰','Hamster':'🐹','Marsvin':'🐹','Rotte':'🐭','Fugl':'🐦','Krybdyr':'🦎','Andre dyr':'🐾'};
 const $=id=>document.getElementById(id);
 let species=[],treatments=[],prices=[],businesses=[],reviews=[],page=0,selectedSpecies='',userLocation=null,gpsBusy=false;const favorites=new Set(JSON.parse(localStorage.getItem('petprice_favorites')||'[]'));
@@ -238,11 +250,10 @@ async function init(){
   makeAnimalTiles();
   setStatus('Dyrearter indlæst: '+species.length+'. Henter behandlinger og priser …');
  }catch(e){
-  console.error('PetPrice animal species load failed:',e);
-  setStatus('Kunne ikke indlæse dyrearter: '+e.message,true);
-  $('results').innerHTML='<div class="empty">Dyrelisten kunne ikke indlæses. Prøv igen senere.</div>';
-  $('count').textContent='Fejl ved indlæsning';
-  return;
+  console.error('PetPrice animal species load failed; using verified fallback list:',e);
+  species=FALLBACK_SPECIES;
+  makeAnimalTiles();
+  setStatus('Dyrelisten vises fra lokal reserve. Databaseforbindelsen fejlede: '+e.message,true);
  }
  const jobs=await Promise.allSettled([
   api('treatments?select=id,species_id,name&order=name.asc'),
