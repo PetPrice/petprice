@@ -24,7 +24,7 @@ body{background:#f5f8f5;letter-spacing:-.012em}
 .animal{min-height:104px;flex-direction:column;gap:6px;border:1px solid #dfe9dc;background:#fff;border-radius:17px;padding:14px 8px;box-shadow:0 3px 10px #183e2010;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;font-size:15px}
 .animal:hover{transform:translateY(-2px);box-shadow:0 9px 22px #183e2018;border-color:#a9d494}
 .animal .emoji{font-size:32px;line-height:1.15}
-.animal.active{outline:0;border:2px solid var(--green);background:#f2faed;box-shadow:0 0 0 4px #73c83d20}
+.animal[hidden]{display:none!important}.animal.active{outline:0;border:2px solid var(--green);background:#f2faed;box-shadow:0 0 0 4px #73c83d20}
 .searchbox{grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;padding:20px;border:1px solid #e1e9e3;border-radius:20px;box-shadow:0 10px 30px #173f250b}
 .field label{font-size:10px;letter-spacing:.12em}
 .field select,.field input{height:50px;border-radius:12px;border-color:#dfe7e0;padding:0 13px;background:#fbfdfb}
@@ -253,7 +253,19 @@ function chooseSpecies(id){
  updateTreatments();page=0;render();
 }
 
-function updateTreatments(){const sel=$('treatmentSelect'),old=sel.value,category=$('categorySelect').value;sel.innerHTML='<option value="">Alle behandlinger</option>';const list=treatments.filter(t=>(!selectedSpecies||String(t.species_id)===String(selectedSpecies))&&(!category||treatmentCategory(t.name)===category)).sort((a,b)=>a.name.localeCompare(b.name,'da'));list.forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.name;sel.append(o)});if(list.some(t=>String(t.id)===String(old)))sel.value=old}
+function updateTreatments(){
+ const sel=$('treatmentSelect');
+ if(!sel)return;
+ const old=sel.value,category=$('categorySelect').value;
+ sel.innerHTML='<option value="">Alle behandlinger</option>';
+ const matching=treatments.filter(t=>!selectedSpecies||String(t.species_id)===String(selectedSpecies));
+ const list=matching.filter(t=>!category||treatmentCategory(t.name)===category).sort((a,b)=>a.name.localeCompare(b.name,'da'));
+ list.forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.name;sel.append(o)});
+ if(list.some(t=>String(t.id)===String(old)))sel.value=old;
+ if(treatments.length&&matching.length&&!list.length){
+  const o=document.createElement('option');o.disabled=true;o.textContent='Ingen behandlinger i denne kategori';sel.append(o);
+ }
+}
 function getFiltered(){const terms=norm($('place').value).split(/\\s+/).filter(Boolean),treatmentId=$('treatmentSelect').value,sort=$('sortSelect').value;let out=prices.filter(p=>(!selectedSpecies||String(p.species_id)===String(selectedSpecies))&&(!treatmentId||String(p.treatment_id)===String(treatmentId)));if(terms.length)out=out.filter(p=>{const b=p.business||{},t=p.treatment||{},s=p.species||{};const hay=norm([b.name,b.city,b.postal_code,b.address,b.region,b.service_area,t.name,s.name].join(' '));return terms.every(term=>hay.includes(term))});out.sort((a,b)=>userLocation?(distanceForBusiness(a.business)-distanceForBusiness(b.business)):(sort==='asc'?Number(a.amount)-Number(b.amount):Number(b.amount)-Number(a.amount)));return out}
 function priceAction(p){return '<div class="terms"><button type="button" class="btn" data-price-alert="'+esc(p.treatment_id)+'" data-alert-species="'+esc(p.species_id)+'" data-current="'+esc(p.amount)+'">🔔 Følg pris</button></div>'}
 function card(p){const b=p.business||{},t=p.treatment||{},s=p.species||{};const amount=Number(p.amount).toLocaleString('da-DK',{maximumFractionDigits:2});const place=[b.postal_code,b.city].filter(Boolean).join(' ');const address=[b.address,place].filter(Boolean).join(', ');const condition=[p.size_condition,p.weight_condition].filter(Boolean).join(' · ');const terms=[p.included_services,p.excluded_services?'Ikke inkluderet: '+p.excluded_services:''].filter(Boolean).join(' · ');const checked=p.checked_at?new Date(p.checked_at).toLocaleDateString('da-DK'):'';return `<article class="card"><div><div class="clinic">${esc(b.name||'Virksomhed')}</div><div class="city">📍 ${esc(address||b.region||'Danmark')}${esc(distanceLabel(b))}</div><div class="treatment">${esc(t.name||'Behandling')}</div><span class="animaltag">${esc(s.name||'Dyr')}</span></div><div class="price ${p.price_type==='from'?'from':''}">${amount} kr.<small>${p.price_type==='from'?'Startpris':'Oplyst pris'}</small></div>${priceAction(p)}<div class="terms"><button type="button" class="btn claim-btn" data-profile="${esc(b.id)}">Se virksomhedsprofil</button><button type="button" class="btn claim-btn" data-claim="${esc(b.id)}">Overtag virksomhedsprofil</button></div>${(condition||terms)?`<div class="price-condition">${condition?esc(condition):''}${condition&&terms?' · ':''}${terms?esc(terms):''}</div>`:''}<div class="terms">${checked?'Pris kontrolleret: '+checked+'. ':''}${p.source_url?`<a class="source" href="${esc(p.source_url)}" target="_blank" rel="noopener noreferrer">Se virksomhedens prisliste ↗</a>`:''}${b.website?` · <a class="source" href="${esc(b.website)}" target="_blank" rel="noopener noreferrer">Virksomhedens hjemmeside ↗</a>`:''}${b.phone?' · '+esc(b.phone):''}</div></article>`}
@@ -294,7 +306,7 @@ async function init(){
  }
  // Hent behandlinger først, så behandlingsmenuen ikke venter på de store pris- og virksomhedsdata.
  try{
-  const tr=await api('treatments?select=id,species_id,name&order=name.asc');
+  const tr=await apiAll('treatments?select=id,species_id,name&order=name.asc');
   treatments=Array.isArray(tr)?tr:[];
   updateTreatments();
   setStatus('Behandlinger indlæst: '+treatments.length+'. Henter priser og virksomheder …');
