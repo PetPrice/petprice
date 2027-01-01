@@ -154,20 +154,11 @@ html{scroll-behavior:smooth;scroll-padding-top:18px}body{background:#f4f7f4;colo
 <section class="searchbox" id="searchBox" aria-label="Søg priser"><select id="animalSelect" aria-label="Vælg dyr" hidden><option value="">Alle dyr</option></select><div class="field legacy-filter-field"><label for="categorySelect">KATEGORI</label><select id="categorySelect"><option value="">Alle kategorier</option><option value="Pels og pleje">Pels og pleje</option><option value="Undersøgelse">Undersøgelse</option><option value="Vaccination">Vaccination</option><option value="Tænder">Tænder</option><option value="Operation">Operation</option><option value="Andet">Andet</option></select></div><div class="field legacy-filter-field"><label for="treatmentSelect">BEHANDLING</label><select id="treatmentSelect"><option value="">Alle behandlinger</option></select></div><div class="field"><label for="place">BY ELLER POSTNUMMER</label><input id="place" autocomplete="postal-code" placeholder="Fx Slagelse eller 4200"></div><button class="btn" id="gpsBtn" type="button">📍 Find nær mig</button><button class="btn" id="searchBtn">Sammenlign priser</button></section>
 <div id="status" class="status" role="status">Forbinder til PetPrice-databasen …</div>
 
-<section class="business-offer" aria-label="For virksomheder">
-  <h2>Har du en dyrevirksomhed?</h2>
-  <p>Find din gratis PetPrice-profil, overtag den og få kontrol over dine oplysninger. Alle verificerede virksomheder kan være med uden betaling.</p>
-  <div class="business-plans">
-    <div class="business-plan"><strong>Gratis profil · 0 kr.</strong><p>Virksomhedsoplysninger, kontakt, behandlinger og offentliggjorte priser.</p></div>
-    <div class="business-plan pro"><strong>Premium · 299 kr./md.</strong><p>14 dage gratis efter godkendt overtagelse. Fremhævet profil, tilbud, billeder og statistik.</p></div>
-    <div class="business-plan pro-plus"><strong>Premium Plus · 599 kr./md.</strong><p>Ekstra synlighed, udvidet statistik og flere markedsføringsmuligheder.</p></div>
-  </div>
-  <p class="modal-help">Prøveperioden starter først, når PetPrice har godkendt ejerskabet. Automatisk betaling aktiveres først, når betalingsløsningen er tilsluttet. Bookingprovision: 35 kr. pr. gennemført booking.</p>
-</section>
+
 <div class="results-head"><h2>Priser i databasen</h2><div class="results-tools"><span class="count" id="count">Indlæser priser …</span><label for="sortSelect" class="muted">Sortér</label><select id="sortSelect"><option value="asc">Billigste først</option><option value="desc">Dyreste først</option></select></div></div>
 <section class="cards" id="results" aria-live="polite"><div class="loading">Henter aktuelle prisoplysninger …</div></section><div class="pagination"><button class="secondary" id="prevBtn" disabled>Forrige</button><span class="muted" id="pageLabel">Side 1</span><button class="secondary" id="nextBtn" disabled>Næste</button></div>
 <p class="notice">PetPrice viser priser fra virksomhedernes offentliggjorte prislister og bookingsider. Priser og vilkår kan ændre sig. Kontrollér altid den endelige pris og hvad der er inkluderet direkte hos virksomheden, før du bestiller.</p><div class="footer">PetPrice · Alle dyr · Hele Danmark · Kundeapp</div></main>
-<nav class="bottom" aria-label="Hovednavigation"><a class="nav active" href="#top" id="homeNav"><b>⌂</b>Hjem</a><a class="nav" href="#searchBox" id="searchNav"><b>⌕</b>Søg</a><a class="nav" href="#results" id="favoritesNav"><b>♡</b>Favoritter</a><a class="nav" href="#searchBox" id="mapNav"><b>⌖</b>Kort</a><a class="nav" href="#top" id="businessNav"><b>♙</b>Min profil</a></nav></div>
+<nav class="bottom" aria-label="Hovednavigation"><a class="nav active" href="#top" id="homeNav"><b>⌂</b>Hjem</a><a class="nav" href="#searchBox" id="searchNav"><b>⌕</b>Søg</a><a class="nav" href="#results" id="favoritesNav"><b>♡</b>Favoritter</a><a class="nav" href="#searchBox" id="mapNav"><b>⌖</b>Kort</a><a class="nav" href="#dashboardModal" id="businessNav"><b>▣</b>For virksomheder</a></nav></div>
 
 <section id="claimModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="claimTitle">
  <div class="modal-card">
@@ -191,7 +182,16 @@ html{scroll-behavior:smooth;scroll-padding-top:18px}body{background:#f4f7f4;colo
  </div>
 </section>
 
-<section id="dashboardModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="dashboardTitle"><div class="modal-card"><div class="modal-head"><div><h2 id="dashboardTitle">Virksomhedskontrolpanel</h2><p id="dashboardUser" class="modal-help"></p></div><button type="button" class="modal-close" id="dashboardClose">✕</button></div><div id="dashboardContent"><div class="loading">Henter virksomhedsdata …</div></div></div></section>
+<section id="dashboardModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="dashboardTitle"><div class="modal-card"><div class="modal-head"><div><h2 id="dashboardTitle">Virksomhedskontrolpanel</h2><p id="dashboardUser" class="modal-help"></p></div><button type="button" class="modal-close" id="dashboardClose">✕</button></div><section class="business-offer" aria-label="For virksomheder">
+  <h2>Har du en dyrevirksomhed?</h2>
+  <p>Find din gratis PetPrice-profil, overtag den og få kontrol over dine oplysninger. Alle verificerede virksomheder kan være med uden betaling.</p>
+  <div class="business-plans">
+    <div class="business-plan"><strong>Gratis profil · 0 kr.</strong><p>Virksomhedsoplysninger, kontakt, behandlinger og offentliggjorte priser.</p></div>
+    <div class="business-plan pro"><strong>Premium · 299 kr./md.</strong><p>14 dage gratis efter godkendt overtagelse. Fremhævet profil, tilbud, billeder og statistik.</p></div>
+    <div class="business-plan pro-plus"><strong>Premium Plus · 599 kr./md.</strong><p>Ekstra synlighed, udvidet statistik og flere markedsføringsmuligheder.</p></div>
+  </div>
+  <p class="modal-help">Prøveperioden starter først, når PetPrice har godkendt ejerskabet. Automatisk betaling aktiveres først, når betalingsløsningen er tilsluttet. Bookingprovision: 35 kr. pr. gennemført booking.</p>
+</section><div id="dashboardContent"><div class="loading">Henter virksomhedsdata …</div></div></div></section>
 <section id="bookingModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="bookingTitle"><div class="modal-card"><div class="modal-head"><div><h2 id="bookingTitle">Send bookingforespørgsel</h2><p id="bookingBusinessName" class="modal-help"></p></div><button type="button" class="modal-close" id="bookingClose">✕</button></div><form id="bookingForm" class="dashboard-form"><label for="bookingCustomerName">Dit navn</label><input id="bookingCustomerName" required maxlength="120"><label for="bookingCustomerEmail">E-mail</label><input id="bookingCustomerEmail" type="email" required maxlength="254"><label for="bookingCustomerPhone">Telefon</label><input id="bookingCustomerPhone" type="tel" maxlength="40"><label for="bookingSpecies">Dyr</label><input id="bookingSpecies" maxlength="80"><label for="bookingService">Ønsket behandling</label><input id="bookingService" required maxlength="200"><label for="bookingRequestedAt">Ønsket dato og tidspunkt</label><input id="bookingRequestedAt" type="datetime-local"><label for="bookingNote">Besked</label><textarea id="bookingNote" maxlength="1500"></textarea><button class="btn" id="bookingSend" type="submit">Send forespørgsel</button><p class="modal-help">Dette er en forespørgsel, ikke en bekræftet tid. Du betaler ikke via PetPrice ved afsendelse.</p></form><div id="bookingStatus" class="modal-message" hidden role="status"></div></div></section>
 <script>
 'use strict';
