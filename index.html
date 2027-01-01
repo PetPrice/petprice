@@ -392,10 +392,10 @@ function renderCategoryTreatments(){
   draw();
   button.insertAdjacentElement('afterend',list);
   button.setAttribute('aria-expanded','false');
-  button.addEventListener('click',()=>{
+  button.onclick=()=>{
    const open=list.classList.toggle('open');
    button.setAttribute('aria-expanded',open?'true':'false');
-  });
+  };
  });
 }
 function getFiltered(){const terms=norm($('place').value).split(/\s+/).filter(Boolean),treatmentId=$('treatmentSelect').value,sort=$('sortSelect').value;let out=prices.filter(p=>(!selectedSpecies||String(p.species_id)===String(selectedSpecies))&&(!treatmentId||String(p.treatment_id)===String(treatmentId)));if(terms.length)out=out.filter(p=>{const b=p.business||{},t=p.treatment||{},s=p.species||{};const hay=norm([b.name,b.category,b.city,b.postal_code,b.address,b.region,b.service_area,t.name,s.name].join(' '));return terms.every(term=>hay.includes(term))});out.sort((a,b)=>userLocation?(distanceForBusiness(a.business)-distanceForBusiness(b.business)):(sort==='asc'?Number(a.amount)-Number(b.amount):Number(b.amount)-Number(a.amount)));return out}
