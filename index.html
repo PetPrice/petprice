@@ -90,6 +90,14 @@ html{scroll-behavior:smooth;scroll-padding-top:18px}body{background:#f4f7f4;colo
 .popular-list{display:grid;gap:0;border:1px solid #dce5df;border-radius:18px;overflow:hidden;background:#fff}
 .popular-treatment{display:grid;grid-template-columns:38px 1fr 22px;align-items:center;gap:10px;min-height:56px;padding:8px 13px;border:0;border-bottom:1px solid #e6ece7;background:#fff;color:#102f23;text-align:left;font:inherit;font-weight:800;font-size:17px;cursor:pointer}
 .popular-treatment:last-child{border-bottom:0}.popular-treatment:active{background:#f0f8eb}.popular-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;color:var(--deep);background:#eff7eb;font-size:24px;font-weight:900}.popular-arrow{font-size:29px;color:var(--deep);line-height:1;text-align:right}
+.category-treatment-list{display:none;grid-column:1/-1;padding:8px 12px 12px 52px;background:#f6faf3;border-bottom:1px solid #e6ece7;gap:7px;flex-wrap:wrap}
+.category-treatment-list.open{display:flex}
+.category-treatment-item{border:1px solid #dce8dc;background:#fff;color:#103d2d;border-radius:999px;padding:8px 12px;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
+.category-treatment-item:active{background:#e8f5e2}
+.category-empty{font-size:13px;color:#718077;padding:8px 0}
+.category-shortcuts .popular-list{display:block}
+.category-shortcuts .popular-treatment{width:100%}
+
 .searchbox{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:17px;border-radius:20px;border:1px solid var(--line);box-shadow:0 8px 24px #1233280a}
 .searchbox .field:nth-child(4),.searchbox .btn{grid-column:1/-1}.searchbox .field label{font-size:10px;letter-spacing:.14em}.searchbox .field select,.searchbox .field input{height:52px;border-radius:13px;font-size:16px}
 .btn{min-height:52px;border-radius:13px;background:var(--deep);font-size:15px}.btn:hover{background:#07583d}
@@ -307,7 +315,7 @@ function chooseSpecies(id){
  }
  $('animalPicker').hidden=false;
  $('treatmentSelect').value='';
- updateTreatments();page=0;render();
+ updateTreatments();renderCategoryTreatments();page=0;render();
 }
 
 function updateTreatments(){
@@ -322,6 +330,33 @@ function updateTreatments(){
  if(treatments.length&&matching.length&&!list.length){
   const o=document.createElement('option');o.disabled=true;o.textContent='Ingen behandlinger i denne kategori';sel.append(o);
  }
+}
+function renderCategoryTreatments(){
+ const categories=['Pels og pleje','Undersøgelse','Vaccination','Tænder','Operation','Andet'];
+ document.querySelectorAll('.category-treatment-list').forEach(el=>el.remove());
+ document.querySelectorAll('.category-shortcuts [data-category]').forEach(button=>{
+  const category=button.dataset.category;
+  const list=document.createElement('div');
+  list.className='category-treatment-list';
+  list.dataset.category=category;
+  const matching=treatments.filter(t=>(!selectedSpecies||String(t.species_id)===String(selectedSpecies))&&treatmentCategory(t.name)===category).sort((a,b)=>a.name.localeCompare(b.name,'da'));
+  if(!matching.length){list.innerHTML='<span class="category-empty">Behandlinger vises her, når de er tilgængelige.</span>';}
+  else matching.forEach(t=>{
+   const item=document.createElement('button');
+   item.type='button';item.className='category-treatment-item';item.textContent=t.name;
+   item.addEventListener('click',()=>{
+    $('categorySelect').value=category;updateTreatments();$('treatmentSelect').value=String(t.id);
+    page=0;render();$('searchBox').scrollIntoView({behavior:'smooth',block:'start'});
+   });
+   list.append(item);
+  });
+  button.insertAdjacentElement('afterend',list);
+  button.setAttribute('aria-expanded','false');
+  button.addEventListener('click',()=>{
+   const open=list.classList.toggle('open');
+   button.setAttribute('aria-expanded',open?'true':'false');
+  });
+ });
 }
 function getFiltered(){const terms=norm($('place').value).split(/\\s+/).filter(Boolean),treatmentId=$('treatmentSelect').value,sort=$('sortSelect').value;let out=prices.filter(p=>(!selectedSpecies||String(p.species_id)===String(selectedSpecies))&&(!treatmentId||String(p.treatment_id)===String(treatmentId)));if(terms.length)out=out.filter(p=>{const b=p.business||{},t=p.treatment||{},s=p.species||{};const hay=norm([b.name,b.city,b.postal_code,b.address,b.region,b.service_area,t.name,s.name].join(' '));return terms.every(term=>hay.includes(term))});out.sort((a,b)=>userLocation?(distanceForBusiness(a.business)-distanceForBusiness(b.business)):(sort==='asc'?Number(a.amount)-Number(b.amount):Number(b.amount)-Number(a.amount)));return out}
 function priceAction(p){return '<div class="terms"><button type="button" class="btn" data-price-alert="'+esc(p.treatment_id)+'" data-alert-species="'+esc(p.species_id)+'" data-current="'+esc(p.amount)+'">🔔 Følg pris</button></div>'}
@@ -366,6 +401,7 @@ async function init(){
   const tr=await apiAll('treatments?select=id,species_id,name&order=name.asc');
   treatments=Array.isArray(tr)?tr:[];
   updateTreatments();
+  renderCategoryTreatments();
   setStatus('Behandlinger indlæst: '+treatments.length+'. Henter priser og virksomheder …');
  }catch(e){
   treatments=[];
@@ -391,4 +427,4 @@ async function init(){
 init().then(handleClaimAuthRedirect).catch(error=>{console.error('PetPrice startup failed:',error);setStatus('PetPrice kunne ikke starte korrekt: '+(error?.message||error),true)});
 
 $('gpsBtn').addEventListener('click',()=>{if(!navigator.geolocation){setStatus('GPS understøttes ikke på denne enhed.',true);return}if(gpsBusy)return;gpsBusy=true;$('gpsBtn').disabled=true;$('gpsBtn').textContent='Finder din placering …';setStatus('Venter på tilladelse til GPS …');navigator.geolocation.getCurrentPosition(async pos=>{userLocation={latitude:pos.coords.latitude,longitude:pos.coords.longitude};$('place').value='';page=0;setStatus('GPS fundet. Finder koordinater for virksomhederne – det kan tage lidt tid …');await geocodeBusinesses();render();setStatus('Viser virksomheder sorteret efter afstand fra din GPS.');$('gpsBtn').textContent='📍 GPS aktiv';$('gpsBtn').disabled=false;gpsBusy=false},err=>{setStatus(err.code===1?'Du har afvist GPS. Tillad placering i browserens indstillinger og prøv igen.':'Kunne ikke hente din GPS-placering. Prøv igen.',true);$('gpsBtn').textContent='📍 Find nær mig';$('gpsBtn').disabled=false;gpsBusy=false},{enableHighAccuracy:true,timeout:15000,maximumAge:60000})});$('animalSelect').addEventListener('change',e=>chooseSpecies(e.target.value));$('categorySelect').addEventListener('change',()=>{$('treatmentSelect').value='';updateTreatments();page=0;render()});$('treatmentSelect').addEventListener('change',()=>{page=0;render()});$('place').addEventListener('input',()=>{page=0;render()});$('searchBtn').addEventListener('click',()=>{page=0;render();$('results').scrollIntoView({behavior:'smooth',block:'start'})});$('sortSelect').addEventListener('change',()=>{page=0;render()});$('prevBtn').addEventListener('click',()=>{page=Math.max(0,page-1);render()});$('nextBtn').addEventListener('click',()=>{page++;render()});$('clearSearch').addEventListener('click',e=>{e.preventDefault();selectedSpecies='';$('animalSelect').value='';$('animalPicker').hidden=false;$('categorySelect').value='';$('treatmentSelect').value='';$('place').value='';document.querySelectorAll('.animal').forEach(b=>{b.classList.remove('active');b.hidden=false;b.setAttribute('aria-pressed','false')});if($('otherAnimalGroup'))$('otherAnimalGroup').hidden=true;updateTreatments();page=0;render()});
-$('favoritesNav').addEventListener('click',e=>{e.preventDefault();showFavorites()});$('mapNav').addEventListener('click',e=>{e.preventDefault();$('searchBox').scrollIntoView({behavior:'smooth',block:'start'});$('gpsBtn').focus()});$('searchNav').addEventListener('click',e=>{e.preventDefault();$('searchBox').scrollIntoView({behavior:'smooth',block:'start'})});$('homeNav').addEventListener('click',e=>{e.preventDefault();$('top').scrollIntoView({behavior:'smooth'})});document.querySelectorAll('[data-category]').forEach(btn=>btn.addEventListener('click',()=>{$('categorySelect').value=btn.dataset.category;updateTreatments();$('treatmentSelect').value='';page=0;render();$('searchBox').scrollIntoView({behavior:'smooth',block:'start'});}));</script></body></html>
+$('favoritesNav').addEventListener('click',e=>{e.preventDefault();showFavorites()});$('mapNav').addEventListener('click',e=>{e.preventDefault();$('searchBox').scrollIntoView({behavior:'smooth',block:'start'});$('gpsBtn').focus()});$('searchNav').addEventListener('click',e=>{e.preventDefault();$('searchBox').scrollIntoView({behavior:'smooth',block:'start'})});$('homeNav').addEventListener('click',e=>{e.preventDefault();$('top').scrollIntoView({behavior:'smooth'})});renderCategoryTreatments();</script></body></html>
