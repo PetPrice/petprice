@@ -280,34 +280,43 @@ function wireProfileButtons(){document.querySelectorAll('[data-profile]').forEac
 function businessCard(b){const place=[b.postal_code,b.city].filter(Boolean).join(' ');const address=[b.address,place].filter(Boolean).join(', ');return '<article class="card"><div><div class="clinic">'+esc(b.name||'Virksomhed')+'</div><div class="city">📍 '+esc(address||b.region||'Danmark')+esc(distanceLabel(b))+'</div><span class="animaltag">'+esc(b.category||'Dyrevirksomhed')+'</span></div><div class="price" style="font-size:14px;white-space:normal">Ingen pris registreret endnu</div><div class="terms">'+(b.website?'<a class="source" href="'+esc(b.website)+'" target="_blank" rel="noopener noreferrer">Virksomhedens hjemmeside ↗</a>':'')+(b.phone?' · <a class="source" href="tel:'+esc(b.phone.replace(/[^+0-9]/g,''))+'">Ring '+esc(b.phone)+' ↗</a>':'')+actionsFor(b)+'<button type="button" class="btn claim-btn" data-profile="'+esc(b.id)+'">Se virksomhedsprofil</button><button type="button" class="btn claim-btn" data-claim="'+esc(b.id)+'">Overtag virksomhedsprofil</button></div></article>'}
 function render(){viewMode='all';const all=getFiltered(),other=getFilteredBusinesses(),start=page*PAGE_SIZE,shown=all.slice(start,start+PAGE_SIZE);$('count').innerHTML='<strong>'+all.length.toLocaleString('da-DK')+'</strong> prisposter · <strong>'+(new Set(all.map(p=>String(p.business_id))).size+other.length).toLocaleString('da-DK')+'</strong> virksomheder';$('results').innerHTML=(shown.length?shown.map(card).join(''):'')+(other.length?'<h2 style="grid-column:1/-1;margin:18px 0 0">Andre virksomheder i området</h2>'+other.map(businessCard).join(''):'')+(!shown.length&&!other.length?'<div class="empty">Ingen virksomheder matcher din søgning endnu. Prøv et andet postnummer eller en anden by.</div>':'');$('pageLabel').textContent='Side '+(page+1)+' af '+Math.max(1,Math.ceil(all.length/PAGE_SIZE));$('prevBtn').disabled=page===0;$('nextBtn').disabled=start+PAGE_SIZE>=all.length;wireFavs();wireClaimButtons();wireProfileButtons();document.querySelectorAll('[data-price-alert]').forEach(btn=>btn.onclick=()=>addPriceAlert(btn.dataset.priceAlert,btn.dataset.alertSpecies,btn.dataset.current))}
 async function init(){
- setStatus('Indlæser dyrearter …');
+ setStatus('Indlæser dyrearter og behandlinger …');
  try{
   const sp=await api('animal_species?select=id,name&order=name.asc');
   if(!Array.isArray(sp)||!sp.length)throw new Error('Dyrelisten er tom eller kan ikke læses.');
   species=sp;
   makeAnimalTiles();
-  setStatus('Dyrearter indlæst: '+species.length+'. Henter behandlinger og priser …');
  }catch(e){
   console.error('PetPrice animal species load failed; using verified fallback list:',e);
   species=FALLBACK_SPECIES;
   makeAnimalTiles();
   setStatus('Dyrelisten vises fra lokal reserve. Databaseforbindelsen fejlede: '+e.message,true);
  }
+ // Hent behandlinger først, så behandlingsmenuen ikke venter på de store pris- og virksomhedsdata.
+ try{
+  const tr=await api('treatments?select=id,species_id,name&order=name.asc');
+  treatments=Array.isArray(tr)?tr:[];
+  updateTreatments();
+  setStatus('Behandlinger indlæst: '+treatments.length+'. Henter priser og virksomheder …');
+ }catch(e){
+  treatments=[];
+  updateTreatments();
+  console.error('PetPrice treatments load failed:',e);
+  setStatus('Behandlingslisten kunne ikke indlæses: '+e.message,true);
+ }
  const jobs=await Promise.allSettled([
-  api('treatments?select=id,species_id,name&order=name.asc'),
   apiAll('prices?select=id,business_id,treatment_id,species_id,amount,currency,price_type,size_condition,weight_condition,included_services,excluded_services,source_url,checked_at,business:businesses(name,address,postal_code,city,region,website,phone),treatment:treatments(name),species:animal_species(name)&order=amount.asc'),
   apiAll('businesses?select=id,name,category,address,postal_code,city,region,website,phone,species,services,service_area,latitude,longitude,description,opening_hours,booking_url,instagram_url,facebook_url,profile_image_url,pro_status,owner_user_id,pro_trial_ends_at&order=name.asc'),
   apiAll('business_reviews?select=id,business_id,rating,review_text,reviewer_name,created_at&status=eq.approved&order=created_at.desc')
  ]);
- const names=['behandlinger','priser','virksomheder','anmeldelser'];
+ const names=['priser','virksomheder','anmeldelser'];
  jobs.forEach((job,i)=>{if(job.status==='rejected')console.error('PetPrice '+names[i]+' load failed:',job.reason)});
- treatments=jobs[0].status==='fulfilled'?jobs[0].value:[];
- prices=jobs[1].status==='fulfilled'?jobs[1].value:[];
- businesses=jobs[2].status==='fulfilled'?jobs[2].value:[];
- reviews=jobs[3].status==='fulfilled'?jobs[3].value:[];
- updateTreatments();render();
+ prices=jobs[0].status==='fulfilled'?jobs[0].value:[];
+ businesses=jobs[1].status==='fulfilled'?jobs[1].value:[];
+ reviews=jobs[2].status==='fulfilled'?jobs[2].value:[];
+ render();
  const failed=jobs.map((x,i)=>x.status==='rejected'?names[i]:null).filter(Boolean);
- setStatus('Forbundet til PetPrice · '+species.length+' dyrearter · '+prices.length.toLocaleString('da-DK')+' prisregistreringer indlæst.'+(failed.length?' Mangler: '+failed.join(', '):''),failed.length>0);
+ setStatus('Forbundet til PetPrice · '+species.length+' dyrearter · '+treatments.length+' behandlinger · '+prices.length.toLocaleString('da-DK')+' prisregistreringer indlæst.'+(failed.length?' Mangler: '+failed.join(', '):''),failed.length>0);
 }
 // Start dataindlæsning før event-wiring, så en manglende UI-knap ikke blokerer dyrelisten.
 init().then(handleClaimAuthRedirect).catch(error=>{console.error('PetPrice startup failed:',error);setStatus('PetPrice kunne ikke starte korrekt: '+(error?.message||error),true)});
