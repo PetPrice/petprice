@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="320" viewBox="0 0 420 320">
+<rect width="420" height="320" rx="18" fill="#073e2e"/>
+<g fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+<path d="M92 28h120l116 116-90 90c-12 12-31 12-43 0L82 121V60c0-18 10-32 28-32z"/>
+<circle cx="127" cy="68" r="13" fill="#fff" stroke="none"/>
+</g>
+<g fill="#fff">
+<path d="M145 145c-14-2-22-13-22-28 0-13 8-24 19-28l8-20 12 13 19-1 13 12 17 2-5 17-13 10-8 22-18 16z"/>
+<path d="M198 205v-40c0-22 15-39 34-39s34 17 34 39v40h-68z"/>
+<path d="M194 165l-10-17-7 28 17 8M270 165l10-17 7 28-17 8"/>
+<circle cx="220" cy="166" r="3.5" fill="#073e2e"/><circle cx="245" cy="166" r="3.5" fill="#073e2e"/>
+<path d="M230 176l5 4 5-4-5-5z" fill="#073e2e"/>
+</g>
+<text x="210" y="270" text-anchor="middle" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="57" font-weight="800">PetPrice</text>
+<path d="M115 291Q210 270 305 291" fill="none" stroke="#8bd83f" stroke-width="7" stroke-linecap="round"/>
+</svg>
