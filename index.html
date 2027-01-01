@@ -243,7 +243,7 @@ function makeAnimalTiles(){
  const current=selectedSpecies;
  select.innerHTML='<option value="">Alle dyr</option>';
  tiles.innerHTML='';
- const ordered=[...species].filter(sp=>sp&&sp.id).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'da'));
+ let ordered=[...species].filter(sp=>sp&&sp.id&&String(sp.name||'').trim()).sort((a,b)=>String(a.name).localeCompare(String(b.name),'da'));if(!ordered.length){ordered=[...FALLBACK_SPECIES];species=ordered;}
  const groupedNames=['Rotte','Fugl','Krybdyr'];
  const grouped=ordered.filter(sp=>groupedNames.includes(String(sp.name)));
  const main=ordered.filter(sp=>!groupedNames.includes(String(sp.name)));
