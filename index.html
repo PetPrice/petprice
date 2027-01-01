@@ -309,8 +309,8 @@ function chooseSpecies(id){
  const allAnimalButtons=document.querySelectorAll('#animalTiles .animal, #otherAnimalTiles .animal');
  allAnimalButtons.forEach(button=>{
   const active=button.dataset.species===selectedSpecies;
-  // Keep the full animal photo grid visible; selection is indicated by the green active border.
-  button.hidden=false;
+  // Hide the other animal tiles after a selection; keep only the chosen animal visible.
+  button.hidden=!active;
   button.classList.toggle('active',active);
   button.setAttribute('aria-pressed',active?'true':'false');
  });
