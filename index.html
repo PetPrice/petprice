@@ -236,7 +236,18 @@ function toggleOtherAnimals(){
 function chooseSpecies(id){
  selectedSpecies=String(id||'');
  $('animalSelect').value=selectedSpecies;
- document.querySelectorAll('#animalTiles .animal').forEach(button=>{const active=button.dataset.species===selectedSpecies;button.classList.toggle('active',active);button.setAttribute('aria-pressed',active?'true':'false')});
+ const allAnimalButtons=document.querySelectorAll('#animalTiles .animal, #otherAnimalTiles .animal');
+ allAnimalButtons.forEach(button=>{
+  const active=button.dataset.species===selectedSpecies;
+  button.hidden=!active;
+  button.classList.toggle('active',active);
+  button.setAttribute('aria-pressed',active?'true':'false');
+ });
+ const otherGroup=$('otherAnimalGroup');
+ if(otherGroup){
+  const selectedIsOther=!!$('otherAnimalTiles')?.querySelector('[data-species="'+CSS.escape(selectedSpecies)+'"]');
+  otherGroup.hidden=!selectedIsOther;
+ }
  $('animalPicker').hidden=false;
  $('treatmentSelect').value='';
  updateTreatments();page=0;render();
