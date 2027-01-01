@@ -44,7 +44,7 @@ body{background:#f5f8f5;letter-spacing:-.012em}
 @media(max-width:720px){.main{padding:16px 16px 110px}.animals{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.animal{min-height:92px;border-radius:15px}.searchbox{grid-template-columns:1fr 1fr;padding:15px}.field:nth-child(4){grid-column:1/-1}.searchbox .btn{grid-column:1/-1}}
 @media(max-width:390px){.animals{grid-template-columns:repeat(2,minmax(0,1fr))}.searchbox{grid-template-columns:1fr}.field:nth-child(4),.searchbox .btn{grid-column:auto}.hero-copy h1{font-size:29px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
-</style>
+.category-treatment-more{display:block;width:100%;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#f7faf6;color:var(--deep);font:inherit;font-weight:800;text-align:center;cursor:pointer}.category-treatment-more:hover{background:var(--pale)}</style>
 <style>
 .hero-copy{max-width:680px;margin:0 auto 18px;text-align:center}.hero-copy h1{font-size:clamp(25px,5vw,36px);line-height:1.12;margin:0 0 8px;color:var(--deep)}.hero-copy p{color:var(--muted);margin:0}.searchbox{margin:0 0 18px}.results-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.results-tools select{border:1px solid var(--line);border-radius:9px;padding:8px;background:#fff;color:var(--ink)}.price-meta{font-size:12px;color:var(--muted);margin-top:5px}.price.from::before{content:'Fra '}.card-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}.card-actions a{font-weight:750;color:var(--deep2);text-decoration:none}.status{padding:10px 12px;border-radius:10px;background:#edf5ed;color:var(--deep);font-size:13px;margin:12px 0}.status.error{background:#fff0ed;color:#8b2f20}.pagination{display:flex;justify-content:center;align-items:center;gap:12px;margin:18px 0}.pagination button:disabled{opacity:.45;cursor:not-allowed}.animal.active{box-shadow:0 0 0 2px var(--green) inset}.loading{padding:24px;text-align:center;color:var(--muted)}.price-condition{font-size:12px;color:#52655a;margin-top:6px;grid-column:1/-1}.count strong{color:var(--deep)}@media(max-width:720px){.results-tools{width:100%}}
 </style><style>
@@ -359,7 +359,7 @@ function updateTreatments(){
  }
 }
 function renderCategoryTreatments(){
- const categories=['Pels og pleje','Undersøgelse','Vaccination','Tænder','Operation','Andet'];
+ const limit=5;
  document.querySelectorAll('.category-treatment-list').forEach(el=>el.remove());
  document.querySelectorAll('.category-shortcuts [data-category]').forEach(button=>{
   const category=button.dataset.category;
@@ -367,16 +367,29 @@ function renderCategoryTreatments(){
   list.className='category-treatment-list';
   list.dataset.category=category;
   const matching=treatments.filter(t=>(!selectedSpecies||String(t.species_id)===String(selectedSpecies))&&treatmentCategory(t.name)===category).sort((a,b)=>a.name.localeCompare(b.name,'da'));
-  if(!matching.length){list.innerHTML='<span class="category-empty">Behandlinger vises her, når de er tilgængelige.</span>';}
-  else matching.forEach(t=>{
-   const item=document.createElement('button');
-   item.type='button';item.className='category-treatment-item';item.textContent=t.name;
-   item.addEventListener('click',()=>{
-    $('categorySelect').value=category;updateTreatments();$('treatmentSelect').value=String(t.id);
-    page=0;render();$('searchBox').scrollIntoView({behavior:'smooth',block:'start'});
+  let expanded=false;
+  const draw=()=>{
+   list.innerHTML='';
+   if(!matching.length){list.innerHTML='<span class="category-empty">Ingen behandlinger tilgængelige endnu.</span>';return}
+   const shown=expanded?matching:matching.slice(0,limit);
+   shown.forEach(t=>{
+    const item=document.createElement('button');
+    item.type='button';item.className='category-treatment-item';item.textContent=t.name;
+    item.addEventListener('click',()=>{
+     $('categorySelect').value=category;updateTreatments();$('treatmentSelect').value=String(t.id);
+     page=0;render();$('searchBox').scrollIntoView({behavior:'smooth',block:'start'});
+    });
+    list.append(item);
    });
-   list.append(item);
-  });
+   if(matching.length>limit){
+    const more=document.createElement('button');
+    more.type='button';more.className='category-treatment-more';
+    more.textContent=expanded?'Vis færre':`Vis alle ${matching.length} behandlinger`;
+    more.addEventListener('click',()=>{expanded=!expanded;draw()});
+    list.append(more);
+   }
+  };
+  draw();
   button.insertAdjacentElement('afterend',list);
   button.setAttribute('aria-expanded','false');
   button.addEventListener('click',()=>{
