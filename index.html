@@ -366,7 +366,7 @@ function renderCategoryTreatments(){
   const list=document.createElement('div');
   list.className='category-treatment-list';
   list.dataset.category=category;
-  const matching=treatments.filter(t=>(!selectedSpecies||String(t.species_id)===String(selectedSpecies))&&treatmentCategory(t.name)===category).sort((a,b)=>a.name.localeCompare(b.name,'da'));
+  const matching=treatments.filter(t=>{const name=norm(t.name);if(selectedSpecies&&String(t.species_id)!==String(selectedSpecies))return false;if(treatmentCategory(t.name)!==category)return false;if(category==='Pels og pleje'&&(name.includes('analkirtel')||name.includes('bamseklip')))return false;return true}).sort((a,b)=>{if(category!=='Pels og pleje')return a.name.localeCompare(b.name,'da');const rank=n=>{n=norm(n);if(n==='negleklip')return 0;if(n==='vask og børstning')return 1;if(n==='vask og føntørring')return 2;if(n==='klip inkl vask og føn')return 3;if(n.startsWith('hundeklip'))return 4;return 10};return rank(a.name)-rank(b.name)||a.name.localeCompare(b.name,'da')});
   let expanded=false;
   const draw=()=>{
    list.innerHTML='';
