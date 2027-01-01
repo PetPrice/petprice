@@ -237,7 +237,7 @@ function chooseSpecies(id){
  selectedSpecies=String(id||'');
  $('animalSelect').value=selectedSpecies;
  document.querySelectorAll('#animalTiles .animal').forEach(button=>{const active=button.dataset.species===selectedSpecies;button.classList.toggle('active',active);button.setAttribute('aria-pressed',active?'true':'false')});
- $('animalPicker').hidden=!!selectedSpecies;
+ $('animalPicker').hidden=false;
  $('treatmentSelect').value='';
  updateTreatments();page=0;render();
 }
