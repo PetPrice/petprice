@@ -224,6 +224,7 @@ const FALLBACK_SPECIES=[
 const ICONS={'Hund':'🐶','Kat':'🐱','Hest':'🐴','Kanin':'🐰','Hamster':'🐹','Marsvin':'🐹','Rotte':'🐭','Fugl':'🐦','Krybdyr':'🦎','Andre dyr':'🐾'};
 const $=id=>document.getElementById(id);
 function esc(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
+function norm(value){return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('da-DK').trim()}
 let species=[],treatments=[],prices=[],businesses=[],reviews=[],page=0,selectedSpecies='',userLocation=null,gpsBusy=false;function readFavorites(){try{const value=JSON.parse(localStorage.getItem('petprice_favorites')||'[]');return Array.isArray(value)?value:[]}catch(error){console.warn('PetPrice favorites unavailable:',error);return[]}}const favorites=new Set(readFavorites());
 let viewMode='all';
 
