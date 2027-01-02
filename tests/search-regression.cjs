@@ -185,3 +185,45 @@ test('treatment menu groups identical names across species without losing prices
  cells.treatmentSelect.value=c.treatmentOptions('Vaccination').find(t=>t.name==='Vaccination').id;
  assert.deepEqual(ids(c.priceMatches()).sort(),['dog-v','dog-v-name']);
 });
+
+test('primary procedure determines category without hiding vaccine and care variants',()=>{
+ const {c}=fixture();
+ for(const [name,category] of [
+  ['Kastration inkl. sundhedstjek og vaccination','Operation'],
+  ['Sterilisation inkl. sundhedstjek og vaccination','Operation'],
+  ['Vaccination ved operation inkl. vaccine','Vaccination'],
+  ['Chipmærkning i forbindelse med operation','Andet'],
+  ['Øretatovering i forbindelse med operation','Andet'],
+  ['Sundhedseftersyn','Undersøgelse'],
+  ['Sundhedseftersyn og vaccination','Vaccination'],
+  ['CT-scanning','Undersøgelse'],
+  ['Titertest','Vaccination']
+ ])assert.equal(c.treatmentCategory(name),category,name);
+});
+test('contact suggestions infer treatment species even when no animal is selected',()=>{
+ const {c,cells,ids}=fixture();
+ c.selectedSpecies='';cells.place.value='';cells.radiusSelect.value='all';
+ c.businesses.push({id:'cat-unknown',name:'Cat Salon',category:'Mobil kattefrisør',species:[]},{id:'dog-unknown',name:'Dog Salon',category:'Hundefrisør',species:[]},{id:'cat-english',name:'Cat English',category:'groomer',species:['cat']},{id:'horse-only',name:'Horse Clinic',category:'Hesteklinik',species:[]},{id:'catvet',name:'Katteklinik',category:'Katteklinik',species:[]});
+ const contacts=ids(c.getFilteredBusinesses([], 'all'));
+ assert.ok(contacts.includes('cat-unknown')&&contacts.includes('cat-english'));
+ assert.ok(!contacts.includes('dog')&&!contacts.includes('dog-unknown')&&!contacts.includes('horse-only')&&!contacts.includes('catvet'));
+ c.treatments.push({id:'consult',name:'Konsultation',species_id:'cat'});
+ cells.treatmentSelect.value='consult';
+ assert.deepEqual(ids(c.getFilteredBusinesses([],'all')),['catvet']);
+});
+test('relevant providers for both animals, excluding unsupported horse clinics and non-vets',()=>{
+ const {c,cells,ids}=fixture();
+ c.species.push({id:'dog',name:'Hund'});
+ c.treatments=[{id:'cat-vaccine',name:'Vaccination',species_id:'cat'},{id:'dog-vaccine',name:'Vaccination',species_id:'dog'}];
+ c.selectedSpecies='';cells.place.value='';cells.radiusSelect.value='all';cells.treatmentSelect.value='dog-vaccine';
+ c.businesses=[
+  {id:'catvet',name:'catvet',category:'cat_clinic',species:[]},
+  {id:'dogvet',name:'dogvet',category:'veterinary_practice',species:['dog']},
+  {id:'horsevet',name:'horsevet',category:'horse_clinic',species:[]},
+  {id:'groomer',name:'groomer',category:'Hundefrisør',species:['Hund']},
+  {id:'both',name:'both',category:'Dyreklinik',species:['hund','kat']}
+ ];
+ assert.deepEqual(ids(c.getFilteredBusinesses([],'all')),['both','catvet','dogvet']);
+ c.selectedSpecies='dog';
+ assert.deepEqual(ids(c.getFilteredBusinesses([],'all')),['both','dogvet']);
+});

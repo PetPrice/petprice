@@ -360,7 +360,18 @@ function actionsFor(b){const id=String(b.id);const fav=favorites.has(id);const q
 function wireFavs(){document.querySelectorAll('[data-fav]').forEach(btn=>{btn.onclick=()=>{const id=String(btn.dataset.fav);if(favorites.has(id))favorites.delete(id);else favorites.add(id);localStorage.setItem('petprice_favorites',JSON.stringify([...favorites]));if(viewMode==='favorites')showFavorites();else render()}})}
 function showFavorites(){viewMode='favorites';$('resultsTitle').textContent='Mine favoritter';const list=businesses.filter(b=>favorites.has(String(b.id)));$('count').textContent=list.length+' favoritter';$('results').innerHTML=list.length?list.map(businessCard).join(''):'<div class="empty">Du har ikke gemt nogen favoritter endnu.</div>';$('pageLabel').textContent='Favoritter';$('prevBtn').disabled=true;$('nextBtn').disabled=true;wireFavs();wireClaimButtons();wireProfileButtons()}
 function showAcute(){viewMode='acute';const list=businesses.filter(b=>/dyrehospital|dyreklinik|dyrecenter|veterinær|dyrlæge|akut/i.test([b.name,b.category].join(' ')));$('count').textContent=list.length+' klinikker og hospitaler';$('results').innerHTML='<div class="status" style="grid-column:1/-1">Ring altid og bekræft akutmodtagelse og åbningstid. Dette er ikke en live-vagtplan.</div>'+(list.length?list.map(businessCard).join(''):'<div class="empty">Ingen klinikker fundet.</div>');$('pageLabel').textContent='Akut';$('prevBtn').disabled=true;$('nextBtn').disabled=true;wireFavs();wireClaimButtons();wireProfileButtons()}
-async function showPriceAgent(){viewMode='agent';$('count').textContent='Henter prisalarmer …';$('results').innerHTML='<div class="loading">Henter dine prisalarmer …</div>';try{const data=await priceAgentRequest('GET');const alerts=data.alerts||[];const rows=alerts.map((a,i)=>'<article class="card"><div><div class="clinic">'+esc(a.treatment?.name||treatments.find(x=>String(x.id)===String(a.treatment_id))?.name||'Behandling')+'</div><div class="city">'+esc(a.species?.name||species.find(x=>String(x.id)===String(a.species_id))?.name||'Alle dyr')+' · Maks. '+Number(a.target_price).toLocaleString('da-DK')+' kr.</div><div class="treatment">'+(a.matches?.length?a.matches.length+' aktuelle priser under din grænse':'Ingen aktuelle priser under din grænse')+'</div></div><button class="btn" type="button" data-alert-remove="'+esc(a.id)+'">Fjern</button>'+(a.matches?.length?'<div class="terms">'+a.matches.map(p=>esc(p.business?.name||'Klinik')+': '+Number(p.amount).toLocaleString('da-DK')+' kr.').join(' · ')+'</div>':'')+'</article>').join('');$('count').textContent=alerts.length+' gemte prisalarmer';$('results').innerHTML='<div class="status" style="grid-column:1/-1">Dine prisalarmer gemmes nu i PetPrices database og kan hentes igen på samme enhed. De kontrolleres, når du åbner Prisagent. Automatiske e-mails og pushbeskeder er endnu ikke aktiveret.</div>'+(rows||'<div class="empty">Ingen prisalarmer endnu. Tryk på Følg pris ved en behandling.</div>');$('pageLabel').textContent='Prisagent';$('prevBtn').disabled=true;$('nextBtn').disabled=true;document.querySelectorAll('[data-alert-remove]').forEach(btn=>btn.onclick=async()=>{try{await priceAgentRequest('DELETE',{id:btn.dataset.alertRemove});showPriceAgent()}catch(e){alert(e.message)}})}catch(e){$('results').innerHTML='<div class="empty">Prisagenten kunne ikke indlæses: '+esc(e.message)+'</div>';$('count').textContent='Fejl'}}async function addPriceAlert(treatmentId,speciesId,current){const raw=prompt('Maksimumpris i kroner?',String(Math.max(1,Math.floor(Number(current)*0.9))));if(raw===null)return;const target=Number(raw.replace(',','.'));if(!Number.isFinite(target)||target<=0){alert('Indtast en gyldig pris.');return}try{await priceAgentRequest('POST',{treatment_id:treatmentId,species_id:speciesId||null,target_price:target});alert('Prisagent oprettet og gemt i PetPrices database.');}catch(e){alert('Kunne ikke gemme prisalarmen: '+e.message)}}function treatmentCategory(name){const n=norm(name).replace(/ø/g,'o');if(/\btand|mælketand|kindtand|ulvetand|fortand|hjornetand|visdomstand|tænd|mundhule|dental/.test(n))return 'Tænder';if(/vaccin/.test(n))return 'Vaccination';if(/operation|kirurg|sterilis|kastr|kejsersnit|amputation/.test(n))return 'Operation';if(/klip|vask|trim|borst|negle|klok|pels|groom|orerens|anal|\bbad\b/.test(n))return 'Pels og pleje';if(/konsultation|undersog|sundhedstjek|kontrol|attest|diagnostik|rontgen|ultralyd|blodprove|urinprove|laboratorie|akut/.test(n))return 'Undersøgelse';return 'Andet'}
+async function showPriceAgent(){viewMode='agent';$('count').textContent='Henter prisalarmer …';$('results').innerHTML='<div class="loading">Henter dine prisalarmer …</div>';try{const data=await priceAgentRequest('GET');const alerts=data.alerts||[];const rows=alerts.map((a,i)=>'<article class="card"><div><div class="clinic">'+esc(a.treatment?.name||treatments.find(x=>String(x.id)===String(a.treatment_id))?.name||'Behandling')+'</div><div class="city">'+esc(a.species?.name||species.find(x=>String(x.id)===String(a.species_id))?.name||'Alle dyr')+' · Maks. '+Number(a.target_price).toLocaleString('da-DK')+' kr.</div><div class="treatment">'+(a.matches?.length?a.matches.length+' aktuelle priser under din grænse':'Ingen aktuelle priser under din grænse')+'</div></div><button class="btn" type="button" data-alert-remove="'+esc(a.id)+'">Fjern</button>'+(a.matches?.length?'<div class="terms">'+a.matches.map(p=>esc(p.business?.name||'Klinik')+': '+Number(p.amount).toLocaleString('da-DK')+' kr.').join(' · ')+'</div>':'')+'</article>').join('');$('count').textContent=alerts.length+' gemte prisalarmer';$('results').innerHTML='<div class="status" style="grid-column:1/-1">Dine prisalarmer gemmes nu i PetPrices database og kan hentes igen på samme enhed. De kontrolleres, når du åbner Prisagent. Automatiske e-mails og pushbeskeder er endnu ikke aktiveret.</div>'+(rows||'<div class="empty">Ingen prisalarmer endnu. Tryk på Følg pris ved en behandling.</div>');$('pageLabel').textContent='Prisagent';$('prevBtn').disabled=true;$('nextBtn').disabled=true;document.querySelectorAll('[data-alert-remove]').forEach(btn=>btn.onclick=async()=>{try{await priceAgentRequest('DELETE',{id:btn.dataset.alertRemove});showPriceAgent()}catch(e){alert(e.message)}})}catch(e){$('results').innerHTML='<div class="empty">Prisagenten kunne ikke indlæses: '+esc(e.message)+'</div>';$('count').textContent='Fejl'}}async function addPriceAlert(treatmentId,speciesId,current){const raw=prompt('Maksimumpris i kroner?',String(Math.max(1,Math.floor(Number(current)*0.9))));if(raw===null)return;const target=Number(raw.replace(',','.'));if(!Number.isFinite(target)||target<=0){alert('Indtast en gyldig pris.');return}try{await priceAgentRequest('POST',{treatment_id:treatmentId,species_id:speciesId||null,target_price:target});alert('Prisagent oprettet og gemt i PetPrices database.');}catch(e){alert('Kunne ikke gemme prisalarmen: '+e.message)}}function treatmentCategory(name){
+ const n=norm(name).replace(/ø/g,'o');
+ if(/\btand|mælketand|kindtand|ulvetand|fortand|hjornetand|visdomstand|tænd|mundhule|dental/.test(n))return 'Tænder';
+ // Assign treatment packages by their primary procedure, not a secondary vaccine.
+ if(/^(?:kastr|sterilis|kikkertsterilis|neutralis|kejsersnit|amputation)/.test(n))return 'Operation';
+ if(/vaccin|titertest/.test(n))return 'Vaccination';
+ if(/^(?:chipmærk|oretatover|registrering|aflivning|kremering|pas\b)/.test(n))return 'Andet';
+ if(/operation|kirurg|sterilis|kastr|kejsersnit|amputation/.test(n))return 'Operation';
+ if(/klip|vask|trim|borst|negle|klok|pels|groom|orerens|orepluk|anal|\bbad\b/.test(n))return 'Pels og pleje';
+ if(/konsultation|undersog|sundhedstjek|sundhedseftersyn|kontrol|attest|diagnostik|rontgen|ultralyd|blodprove|urinprove|laboratorie|akut|scanning|hjemmebesog/.test(n))return 'Undersøgelse';
+ return 'Andet';
+}
 
 // Group same visible treatments across species and preserve all original treatment IDs.
 function treatmentDisplayName(t){
@@ -625,22 +636,50 @@ function businessIdentity(b){
  const n=norm(b.name).replace(/[^\p{L}\p{N}]+/gu,''),address=norm(b.address).replace(/[^\p{L}\p{N}]+/gu,''),postal=businessPostalCode(b);
  return n&&address&&postal?n+'|'+address+'|'+postal:'id:'+String(b.id);
 }
+// Contact suggestions are not price results; still exclude clearly incompatible providers.
+function contactAnimalNames(treatmentId){
+ const ids=matchingTreatmentIds(treatmentId);
+ const relevant=selectedSpecies?[String(selectedSpecies)]:ids?treatments.filter(t=>ids.has(String(t.id))).map(t=>String(t.species_id)):[];
+ return [...new Set(relevant.map(id=>norm(species.find(sp=>String(sp.id)===id)?.name)).filter(Boolean))];
+}
+function contactAnimalTag(value){
+ const n=norm(value);
+ return ({dog:'hund',dogs:'hund',cat:'kat',cats:'kat',horse:'hest',horses:'hest',rabbit:'kanin',birds:'fugl',fugle:'fugl',gnavere:'gnaver'})[n]||n;
+}
+function contactProviderSupportsAnimal(b,animals){
+ if(!animals.length)return true;
+ const c=norm(b.category),groom=/frisør|salon|groom/.test(c);
+ const dogOnly=/hund|dog/.test(c)&&!/kat|cat|kanin|rabbit/.test(c);
+ const catOnly=/kat|cat/.test(c)&&!/hund|dog|kanin|rabbit/.test(c);
+ const horseOnly=/hest|horse|equine/.test(c)&&!/hund|dog|kat|cat/.test(c);
+ const named=[];if(groom){if(/hund|dog/.test(c))named.push('hund');if(/kat|cat/.test(c))named.push('kat');if(/kanin|rabbit/.test(c))named.push('kanin');}
+ const declared=Array.isArray(b.species)?b.species.map(contactAnimalTag).filter(Boolean):[];
+ return animals.some(animal=>{
+  if(horseOnly&&animal!=='hest')return false;
+  if(catOnly&&animal!=='kat')return false;
+  if(dogOnly&&animal!=='hund')return false;
+  if(named.length&&!named.includes(animal))return false;
+  if(!declared.length)return true;
+  return declared.includes(animal)||declared.some(tag=>
+   (['kæledyr','smådyr','øvrige smådyr'].includes(tag)&&['hund','kat','kanin','hamster','marsvin','rotte','fugl','krybdyr','andre dyr'].includes(animal))||
+   (tag==='gnaver'&&['hamster','marsvin','rotte'].includes(animal)));
+ });
+}
 function getFilteredBusinesses(priceRows=getFiltered(),radius=$('radiusSelect').value){
- const raw=$('place').value.trim(),terms=norm(raw).split(/\s+/).filter(Boolean),animal=norm(species.find(x=>String(x.id)===String(selectedSpecies))?.name||''),category=$('categorySelect').value,treatment=treatments.find(t=>String(t.id)===$('treatmentSelect').value),group=category||treatmentCategory(treatment?.name),care=group==='Pels og pleje';
+ const raw=$('place').value.trim(),terms=norm(raw).split(/\s+/).filter(Boolean),treatmentId=$('treatmentSelect').value,animals=contactAnimalNames(treatmentId),category=$('categorySelect').value,treatment=treatments.find(t=>String(t.id)===treatmentId),group=category||(treatment?treatmentCategory(treatment.name):''),care=group==='Pels og pleje';
  const priced=new Set(priceRows.map(p=>String(p.business_id))),pricedIdentity=new Set(priceRows.map(p=>businessIdentity(businessFor(p))));
  const seen=new Set();
  return businesses.filter(b=>{
  if(priced.has(String(b.id))||pricedIdentity.has(businessIdentity(b)))return false;
- const c=norm(b.category),groom=/frisør|salon|groom/.test(c),vet=/dyrlæge|dyreklinik|dyrehospital|veterinar|animal.clinic|animal.hospital|hesteklinik|hestepraksis|specialklinik/.test(c);
+ const c=norm(b.category),groom=/frisør|salon|groom/.test(c),vet=/dyrlæge|dyreklinik|dyrehospital|veterinar|animal.clinic|animal.hospital|hesteklinik|hestepraksis|hestehospital|horse.clinic|katteklinik|cat.clinic|special(?:ist)?klinik|specialhospital|specialist.referral.clinic/.test(c);
  if(c==='platform'||norm(b.name)==='petprice')return false;
- if(care&&/hund|kat/.test(animal)){
-  const vetCare=/negle|kloklip|analkirt|øre/.test(norm(treatment?.name));
+ if(!contactProviderSupportsAnimal(b,animals))return false;
+ if(care){
+  const vetCare=!treatment||/negle|kloklip|analkirt|øre|sedation|bedøvelse|narkose/.test(norm(treatment?.name));
   if(!groom&&!(vet&&vetCare))return false;
-  if(animal==='hund'&&/kattefrisør|cat.groom/.test(c)&&!/hund|dog/.test(c))return false;
-  if(animal==='kat'&&/hunde|dog/.test(c)&&!/kat|cat/.test(c))return false;
  }
- else if(group&&group!=='Andet'&&!care&&!vet)return false;
- if(animal&&Array.isArray(b.species)&&b.species.length&&!b.species.some(s=>norm(s)===animal))return false;
+ else if(group&&group!=='Andet'&&!vet)return false;
+ else if(group==='Andet'&&/aflivning|chipmærkning|øretatovering/.test(norm(treatment?.name))&&!vet)return false;
  if(userLocation){if(!withinSearchArea(b,radius))return false;const d=distanceForBusiness(b);return radius==='all'||radius==='area'||(Number.isFinite(d)&&d<=Number(radius));}
  if(radius!=='all'&&terms.length){const hay=norm([b.name,b.city,b.postal_code,b.address,b.region,b.category].join(' '));return terms.every(t=>hay.includes(t));}
  return true;
