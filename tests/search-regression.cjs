@@ -29,8 +29,8 @@ function fixture(){
  ['nyb','5800','Nyborg','Kat'],['ran','8940','Randers SV','Kat'],['ros','4000','Roskilde','Kat'],
  ['born','3700','Rønne','Kat'],['dog','2635','Ishøj','Hund']
  ].map(([id,postal_code,city,animal])=>({id,postal_code,city,name:id,category:animal==='Kat'?'Kattefrisør':'Hundefrisør',species:[animal]}));
- const price=(id,amount=100)=>({id,business_id:id,species_id:'cat',treatment_id:'clip',amount,source_url:'https://example.com/prices',currency:'DKK',price_type:'fixed',checked_at:'2027-01-01',treatment:{name:'Katteklip'}});
- const c={URL,console,$:id=>cells[id],selectedSpecies:'cat',userLocation:null,gpsActive:false,hasSearched:false,page:0,contactLimit:0,CONTACT_BATCH:6,businesses,businessIndex:new Map(businesses.map(b=>[b.id,b])),species:[{id:'cat',name:'Kat'}],treatments:[{id:'clip',name:'Katteklip'}],prices:[],status:'',render(){},scrollResults(){},setNav(){},setStatus(s){c.status=s},clearLocation(){c.userLocation=null;c.gpsActive=false}};
+ const price=(id,amount=100)=>({id,business_id:id,species_id:'cat',treatment_id:'clip',amount,source_url:'https://example.com/prices',currency:'DKK',price_type:'fixed',checked_at:'2027-01-01',treatment:{name:'Katteklip',species_id:'cat'}});
+ const c={URL,console,$:id=>cells[id],selectedSpecies:'cat',userLocation:null,gpsActive:false,hasSearched:false,page:0,contactLimit:0,CONTACT_BATCH:6,businesses,businessIndex:new Map(businesses.map(b=>[b.id,b])),species:[{id:'cat',name:'Kat'}],treatments:[{id:'clip',name:'Katteklip',species_id:'cat'}],prices:[],status:'',render(){},scrollResults(){},setNav(){},setStatus(s){c.status=s},clearLocation(){c.userLocation=null;c.gpsActive=false}};
  vm.createContext(c);vm.runInContext(source,c);
  const ids=rows=>Array.from(rows, r=>r.id);
  return {c,cells,price,ids};
@@ -70,4 +70,16 @@ test('verified URLs, duplicate removal and price/distance sorting',async()=>{
 test('Danish letters in treatment names belong to their correct category',()=>{
  const {c}=fixture();
  for(const [name,category] of [['Halthedsundersøgelse','Undersøgelse'],['Røntgen standardoptagelse','Undersøgelse'],['Blodprøve','Undersøgelse'],['Kattebørstning','Pels og pleje'],['Ørerens','Pels og pleje'],['Bad og føn','Pels og pleje'],['Tandrensning inkl. røntgen','Tænder'],['Sundhedsundersøgelse og vaccination','Vaccination'],['Kastration','Operation']])assert.equal(c.treatmentCategory(name),category,name);
+});
+
+test('price rows with incompatible or unknown treatment species are never shown',async()=>{
+ const {c,price,ids}=fixture();
+ const valid=price('ish',150);
+ const mismatch={...price('local',1),id:'incorrect',treatment:{name:'Katteklip',species_id:'dog'}};
+ const unknown={...price('local',2),id:'unknown',treatment_id:'missing',treatment:{name:'Ukendt'}};
+ const fallback={...price('local',120),id:'valid-fallback',treatment:{name:'Katteklip'}};
+ c.prices=[valid,mismatch,unknown,fallback];await c.doSearch();
+ assert.deepEqual(ids(c.priceSearch().rows),['valid-fallback','ish']);
+ assert.deepEqual(ids(c.dedupePriceRows(c.prices)),['ish','valid-fallback']);
+ assert.ok(!c.mapSearchEntries().some(e=>e.business.id==='ran'));
 });
