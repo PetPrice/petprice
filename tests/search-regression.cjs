@@ -227,3 +227,12 @@ test('relevant providers for both animals, excluding unsupported horse clinics a
  c.selectedSpecies='dog';
  assert.deepEqual(ids(c.getFilteredBusinesses([],'all')),['both','dogvet']);
 });
+
+test('generic grooming profiles must have animal evidence before appearing in specific suggestions',()=>{
+ const {c}=fixture();
+ c.businesses=[{id:'one',name:'Hairy Huskies Hundesalon',category:'groomer',species:[]},{id:'two',name:'Unknown Grooming',category:'groomer',species:[]},{id:'three',name:'Kattefrisør',category:'groomer',species:[]},{id:'four',name:'Multi Groom',category:'Hunde- og kattefrisør',species:[]}];
+ assert.equal(c.contactProviderSupportsAnimal(c.businesses[0],['kat']),false);
+ assert.equal(c.contactProviderSupportsAnimal(c.businesses[1],['kat']),false);
+ assert.equal(c.contactProviderSupportsAnimal(c.businesses[2],['kat']),true);
+ assert.equal(c.contactProviderSupportsAnimal(c.businesses[3],['kat']),true);
+});
