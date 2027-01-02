@@ -30,7 +30,7 @@ function fixture(){
  ['born','3700','Rønne','Kat'],['dog','2635','Ishøj','Hund']
  ].map(([id,postal_code,city,animal])=>({id,postal_code,city,name:id,category:animal==='Kat'?'Kattefrisør':'Hundefrisør',species:[animal]}));
  const price=(id,amount=100)=>({id,business_id:id,species_id:'cat',treatment_id:'clip',amount,source_url:'https://example.com/prices',currency:'DKK',price_type:'fixed',checked_at:'2027-01-01',treatment:{name:'Katteklip',species_id:'cat'}});
- const c={URL,console,$:id=>cells[id],selectedSpecies:'cat',userLocation:null,gpsActive:false,hasSearched:false,page:0,contactLimit:0,CONTACT_BATCH:6,businesses,businessIndex:new Map(businesses.map(b=>[b.id,b])),species:[{id:'cat',name:'Kat'}],treatments:[{id:'clip',name:'Katteklip',species_id:'cat'}],prices:[],status:'',render(){},scrollResults(){},setNav(){},setStatus(s){c.status=s},clearLocation(){c.userLocation=null;c.gpsActive=false}};
+ const c={URL,console,$:id=>cells[id],selectedSpecies:'cat',userLocation:null,gpsActive:false,hasSearched:false,dataLoading:false,page:0,contactLimit:0,CONTACT_BATCH:6,businesses,businessIndex:new Map(businesses.map(b=>[b.id,b])),species:[{id:'cat',name:'Kat'}],treatments:[{id:'clip',name:'Katteklip',species_id:'cat'}],prices:[],status:'',render(){},scrollResults(){},setNav(){},setStatus(s){c.status=s},clearLocation(){c.userLocation=null;c.gpsActive=false}};
  vm.createContext(c);vm.runInContext(source,c);
  const ids=rows=>Array.from(rows, r=>r.id);
  return {c,cells,price,ids};
@@ -97,4 +97,27 @@ test('expanded map results report the effective price and contact radius',()=>{
  assert.equal(c.mapRadiusNotice({rows:[{}],requested:'25',effective:'50'},{rows:[{}],radius:'100'}),'Priser: udvidet til 50 km · Kontaktforslag: udvidet til 100 km');
  assert.equal(c.mapRadiusNotice({rows:[{}],requested:'25',effective:'25'},{rows:[{}],radius:'25'}),'');
  assert.equal(c.mapRadiusNotice({rows:[],requested:'25',effective:'25'},{rows:[{}],radius:'area'}),'Kontaktforslag: udvidet til Sjælland og nærliggende øer');
+});
+
+test('partial metadata failure remains visible after startup', async()=>{
+ const status=[],warning=[],fields={searchBtn:{disabled:false},gpsBtn:{disabled:false},dataWarning:{hidden:true,textContent:''}};
+ const c={console:{error(){}},FALLBACK_SPECIES:[{id:'cat',name:'Kat'}],species:[],treatments:[],prices:[],businesses:[],reviews:[],businessIndex:new Map(),dataLoading:true,viewMode:'all',$:id=>fields[id],setStatus:(m,e)=>status.push([m,e]),setDataWarning:m=>warning.push(m),makeAnimalTiles(){},updateTreatments(){},renderCategoryTreatments(){},render(){},priceHasMatchingSpecies:()=>true,api:async()=>{throw Error('offline')},apiAll:async p=>{if(p.startsWith('treatments?'))throw Error('offline');return []}};
+ vm.createContext(c);vm.runInContext(section('async function init(){','// Start dataindlæsning'),c);
+ await c.init();
+ assert.ok(warning.some(m=>m.includes('dyrearter')&&m.includes('behandlinger')),'Missing persistent warning for incomplete metadata');
+ assert.equal(c.dataLoading,false);assert.equal(fields.searchBtn.disabled,false);
+});
+
+
+test('search does not present empty prices while data is loading',async()=>{
+ const {c}=fixture(); c.dataLoading=true; await c.doSearch(); assert.equal(c.hasSearched,false);assert.match(c.status,/Henter aktuelle prisoplysninger/);
+ c.dataLoading=false;await c.doSearch();assert.equal(c.hasSearched,true);
+});
+
+test('independent startup requests begin before metadata resolves',async()=>{
+ const calls=[],fields={searchBtn:{disabled:true},gpsBtn:{disabled:true}};let resolveSpecies;
+ const c={console:{error(){}},FALLBACK_SPECIES:[],species:[],treatments:[],prices:[],businesses:[],reviews:[],businessIndex:new Map(),dataLoading:true,viewMode:'all',$:id=>fields[id],setStatus(){},setDataWarning(){},makeAnimalTiles(){},updateTreatments(){},renderCategoryTreatments(){},render(){},priceHasMatchingSpecies:()=>true,api:p=>{calls.push(p);return new Promise(r=>{resolveSpecies=r})},apiAll:async p=>{calls.push(p);return p.startsWith('treatments?')?[{id:'one'}]:[]}};
+ vm.createContext(c);vm.runInContext(section('async function init(){','// Start dataindlæsning'),c);const pending=c.init();
+ assert.equal(calls.length,5);assert.equal(c.dataLoading,true);assert.equal(fields.searchBtn.disabled,true);
+ resolveSpecies([{id:'cat',name:'Kat'}]);await pending;assert.equal(c.dataLoading,false);assert.equal(fields.searchBtn.disabled,false);
 });
