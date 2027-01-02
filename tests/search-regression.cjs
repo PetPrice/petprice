@@ -121,3 +121,31 @@ test('independent startup requests begin before metadata resolves',async()=>{
  assert.equal(calls.length,5);assert.equal(c.dataLoading,true);assert.equal(fields.searchBtn.disabled,true);
  resolveSpecies([{id:'cat',name:'Kat'}]);await pending;assert.equal(c.dataLoading,false);assert.equal(fields.searchBtn.disabled,false);
 });
+
+test('priority cities and postcodes resolve to the correct landsdel',()=>{
+ const {c}=fixture();
+ for(const [query,area] of [['Aalborg','jutland'],['Ålborg','jutland'],['9000','jutland'],['Aarhus','jutland'],['8000','jutland'],['Hillerød','zealand'],['3400','zealand'],['Helsingør','zealand'],['3000','zealand'],['Glostrup','zealand'],['2600','zealand'],['Ballerup','zealand'],['2750','zealand'],['Hvidovre','zealand'],['2650','zealand'],['Kongens Lyngby','zealand'],['2800','zealand']]){
+  c.userLocation=c.getPlaceCenter(query);assert.ok(c.userLocation,query);assert.equal(c.getSearchArea(),area,query);
+ }
+});
+
+test('turning off GPS never silently changes local results to nationwide',()=>{
+ const {c,cells}=fixture(); c.userLocation=c.getPlaceCenter('Ishøj');c.gpsActive=true;c.hasSearched=true;cells.place.value='';
+ c.stopGpsSearch();assert.equal(c.hasSearched,false);assert.equal(c.userLocation,null);assert.match(c.status,/Indtast by/);
+ cells.radiusSelect.value='all';c.gpsActive=true;c.hasSearched=true;c.stopGpsSearch();assert.equal(c.hasSearched,true);assert.match(c.status,/hele Danmark/);
+});
+test('switching from nationwide to local without origin requires location',async()=>{
+ const {c,cells}=fixture();cells.place.value='';cells.radiusSelect.value='all';await c.doSearch();
+ cells.radiusSelect.value='25';c.changeSearchRadius();assert.equal(c.hasSearched,false);assert.match(c.status,/Indtast by/);
+});
+test('radius changes refresh local and national status with an active origin',async()=>{
+ const {c,cells}=fixture();await c.doSearch();cells.radiusSelect.value='all';c.changeSearchRadius();
+ assert.match(c.status,/hele Danmark/);cells.radiusSelect.value='25';c.changeSearchRadius();assert.match(c.status,/samme landsdel/);
+});
+
+test('short suburb name suggests full postal town names without guessing the region',()=>{
+ const {c,cells}=fixture();const options=[];
+ cells.place.value='Lyngby';cells.placeSuggestions={replaceChildren(){options.length=0},append(o){options.push(o.value)}};
+ c.document={createElement(){return {}}};c.updatePlaceSuggestions();
+ assert.ok(options.includes('Kongens Lyngby'));assert.equal(c.getPlaceCenter('Lyngby'),null);
+});
