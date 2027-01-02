@@ -576,7 +576,7 @@ function updatePlaceSuggestions(){
  if(/^\d{1,4}$/.test(key)){
   values=Object.entries(POSTAL_CENTERS).filter(([code])=>code.startsWith(key)).slice(0,12).map(([code,row])=>code+' '+row[2]);
  }else{
-  const cities=[...CITY_CENTERS.entries()].filter(([name])=>name.startsWith(key)).sort((a,b)=>a[0].localeCompare(b[0],'da'));
+  const cities=[...CITY_CENTERS.entries()].filter(([name])=>name.startsWith(key)||name.split(' ').some(word=>word.startsWith(key))).sort((a,b)=>a[0].localeCompare(b[0],'da'));
   const aliases=Object.keys(CITY_ALIASES).filter(name=>name.startsWith(key)).map(name=>getPlaceCenter(name).city);
   values=[...new Set([...aliases,...cities.flatMap(([,rows])=>{const name=rows[0][1][2];return getPlaceCenter(name)?[name]:rows.map(([code,row])=>code+' '+row[2])})])].slice(0,12);
  }
@@ -718,20 +718,38 @@ async function doSearch(){
   const point=getPlaceCenter(raw);
   if(!point){clearLocation();hasSearched=false;render();setStatus('Vi kunne ikke finde byen eller postnummeret. Vælg et forslag eller prøv et dansk postnummer.',true);$('place').focus();return}
   userLocation=point;gpsActive=false;
-  const name=point.postalCode?point.postalCode+' '+point.city:point.city;
-  const origin=point.kind==='region'?'Bornholms referencepunkt ved Aakirkeby':(point.kind==='city'?'byens':'postnummerets')+' centrum';
-  setStatus(nationwide?'Priser i hele Danmark · Afstande fra '+(point.kind==='region'?origin:name)+' er omtrentlige.':'Priser nær '+name+' · Afstande er omtrentlige fra '+origin+'. Søgningen er begrænset til samme landsdel.');
- }else if(!gpsActive&&nationwide){clearLocation();setStatus('Priser i hele Danmark · Tilføj en by eller et postnummer for at se afstande.');}
+ }else if(!gpsActive&&nationwide){clearLocation();}
+ updateLocationStatus();
  hasSearched=true;page=0;contactLimit=CONTACT_BATCH;setNav('searchNav');render();scrollResults()
 }
-$('gpsBtn').addEventListener('click',()=>{if(gpsActive){clearLocation();page=0;render();setStatus('Placering slået fra.');return}if(!navigator.geolocation){setStatus('GPS understøttes ikke på denne enhed.',true);return}if(gpsBusy)return;gpsBusy=true;$('gpsBtn').disabled=true;$('gpsBtn').textContent='Finder din placering …';setStatus('Venter på tilladelse til GPS …');navigator.geolocation.getCurrentPosition(async pos=>{try{userLocation={latitude:pos.coords.latitude,longitude:pos.coords.longitude,kind:'gps'};gpsActive=true;hasSearched=true;$('place').value='';page=0;setStatus('GPS aktiv · Afstande i fugleflugt, omtrentlige hvor kun postnummer er kendt.');$('gpsBtn').textContent='Slå placering fra';render();scrollResults()}catch(e){clearLocation();setStatus('Kunne ikke beregne afstand. Prøv igen.',true)}finally{$('gpsBtn').disabled=false;gpsBusy=false}},err=>{setStatus(err.code===1?'Du har afvist GPS. Tillad placering i browserens indstillinger eller indtast by eller postnummer.':'Kunne ikke hente din GPS-placering. Prøv igen.',true);$('gpsBtn').textContent='Find nær mig';$('gpsBtn').disabled=false;gpsBusy=false},{enableHighAccuracy:false,timeout:15000,maximumAge:60000})});
+function updateLocationStatus(){
+ const nationwide=$('radiusSelect').value==='all',point=userLocation;
+ if(gpsActive){setStatus((nationwide?'Priser i hele Danmark · GPS aktiv':'GPS aktiv')+' · Afstande i fugleflugt, omtrentlige hvor kun postnummer er kendt.');return}
+ if(!point){if(nationwide)setStatus('Priser i hele Danmark · Tilføj en by eller et postnummer for at se afstande.');return}
+ const name=point.postalCode?point.postalCode+' '+point.city:point.city;
+ const origin=point.kind==='region'?'Bornholms referencepunkt ved Aakirkeby':(point.kind==='city'?'byens':'postnummerets')+' centrum';
+ setStatus(nationwide?'Priser i hele Danmark · Afstande fra '+(point.kind==='region'?origin:name)+' er omtrentlige.':'Priser nær '+name+' · Afstande er omtrentlige fra '+origin+'. Søgningen er begrænset til samme landsdel.');
+}
+function stopGpsSearch(){
+ clearLocation();hasSearched=$('radiusSelect').value==='all';page=0;render();
+ if(hasSearched)updateLocationStatus();else setStatus('Placering slået fra. Indtast by eller postnummer for at søge lokalt.');
+}
+function changeSearchRadius(){
+ page=0;
+ if(hasSearched){
+  if(!userLocation&&$('radiusSelect').value!=='all'){hasSearched=false;setStatus('Indtast by eller postnummer, eller vælg Find nær mig for at søge lokalt.');}
+  else updateLocationStatus();
+ }
+ render();
+}
+$('gpsBtn').addEventListener('click',()=>{if(gpsActive){stopGpsSearch();return}if(!navigator.geolocation){setStatus('GPS understøttes ikke på denne enhed.',true);return}if(gpsBusy)return;gpsBusy=true;$('gpsBtn').disabled=true;$('gpsBtn').textContent='Finder din placering …';setStatus('Venter på tilladelse til GPS …');navigator.geolocation.getCurrentPosition(async pos=>{try{userLocation={latitude:pos.coords.latitude,longitude:pos.coords.longitude,kind:'gps'};gpsActive=true;hasSearched=true;$('place').value='';page=0;updateLocationStatus();$('gpsBtn').textContent='Slå placering fra';render();scrollResults()}catch(e){clearLocation();hasSearched=false;render();setStatus('Kunne ikke beregne afstand. Prøv igen.',true)}finally{$('gpsBtn').disabled=false;gpsBusy=false}},err=>{setStatus(err.code===1?'Du har afvist GPS. Tillad placering i browserens indstillinger eller indtast by eller postnummer.':'Kunne ikke hente din GPS-placering. Prøv igen.',true);$('gpsBtn').textContent='Find nær mig';$('gpsBtn').disabled=false;gpsBusy=false},{enableHighAccuracy:false,timeout:15000,maximumAge:60000})});
 $('animalSelect').addEventListener('change',e=>chooseSpecies(e.target.value));
 $('categorySelect').addEventListener('change',()=>{$('treatmentSelect').value='';updateTreatments();page=0;render()});
 $('treatmentSelect').addEventListener('change',()=>{page=0;render()});
 $('place').addEventListener('input',()=>{updatePlaceSuggestions();if(userLocation)clearLocation();if(!dataLoading)setStatus('');$('radiusSelect').value='25';hasSearched=false;page=0;render()});
 $('place').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();doSearch()}});
 $('searchBtn').addEventListener('click',doSearch);
-$('radiusSelect').addEventListener('change',()=>{page=0;render()});
+$('radiusSelect').addEventListener('change',changeSearchRadius);
 $('sortSelect').addEventListener('change',()=>{page=0;render()});
 $('prevBtn').addEventListener('click',()=>{page=Math.max(0,page-1);render();scrollResults()});
 $('nextBtn').addEventListener('click',()=>{page++;render();scrollResults()});
