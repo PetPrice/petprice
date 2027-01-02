@@ -1,0 +1,73 @@
+'use strict';
+// Run with Node.js: node --test tests/search-regression.cjs
+// Tests actual search helpers from index.html, using synthetic data only.
+const { readFileSync } = require('node:fs');
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const vm = require('node:vm');
+const html = readFileSync(process.env.PETPRICE_HTML || path.join(__dirname, '../index.html'), 'utf8');
+function section(start, end) {
+ const a=html.indexOf(start), b=html.indexOf(end,a);
+ assert.ok(a>=0&&b>a, 'Missing search code: '+start);
+ return html.slice(a,b);
+}
+const source=[
+ section('const POSTAL_CENTERS=','const PAGE_SIZE='),
+ section('function norm(','let species='),
+ section('function treatmentCategory(','function makeAnimalTiles('),
+ section('function priceMatches()','function syncSelection()'),
+ section('function hasCoordinates(','async function geocodeOne('),
+ section('function businessIdentity(','function contactBusinessCard('),
+ section('async function doSearch()',"$('gpsBtn').addEventListener"),
+ section('function mapSearchEntries(','function openMap(')
+].join('\n');
+function fixture(){
+ const cells={place:{value:'Ishøj',focus(){}},radiusSelect:{value:'25'},sortSelect:{value:'asc'},treatmentSelect:{value:'clip'},categorySelect:{value:''}};
+ const businesses=[
+ ['ish','2635','Ishøj','Kat'],['local','2600','Glostrup','Kat'],['kor','4220','Korsør','Kat'],
+ ['nyb','5800','Nyborg','Kat'],['ran','8940','Randers SV','Kat'],['ros','4000','Roskilde','Kat'],
+ ['born','3700','Rønne','Kat'],['dog','2635','Ishøj','Hund']
+ ].map(([id,postal_code,city,animal])=>({id,postal_code,city,name:id,category:animal==='Kat'?'Kattefrisør':'Hundefrisør',species:[animal]}));
+ const price=(id,amount=100)=>({id,business_id:id,species_id:'cat',treatment_id:'clip',amount,source_url:'https://example.com/prices',currency:'DKK',price_type:'fixed',checked_at:'2027-01-01',treatment:{name:'Katteklip'}});
+ const c={URL,console,$:id=>cells[id],selectedSpecies:'cat',userLocation:null,gpsActive:false,hasSearched:false,page:0,contactLimit:0,CONTACT_BATCH:6,businesses,businessIndex:new Map(businesses.map(b=>[b.id,b])),species:[{id:'cat',name:'Kat'}],treatments:[{id:'clip',name:'Katteklip'}],prices:[],status:'',render(){},scrollResults(){},setNav(){},setStatus(s){c.status=s},clearLocation(){c.userLocation=null;c.gpsActive=false}};
+ vm.createContext(c);vm.runInContext(source,c);
+ const ids=rows=>Array.from(rows, r=>r.id);
+ return {c,cells,price,ids};
+}
+test('postcode and city lookups for Danish regions',()=>{
+ const {c}=fixture();
+ for(const [query,area] of [['Ishøj','zealand'],['2635','zealand'],['København','zealand'],['Slagelse','zealand'],['Ringsted','zealand'],['Roskilde','zealand'],['Odense','funen'],['Aarhus','jutland'],['Århus','jutland'],['Rønne','bornholm'],['3700 Rønne','bornholm']]){
+  c.userLocation=c.getPlaceCenter(query);assert.ok(c.userLocation,query);assert.equal(c.getSearchArea(),area,query);
+ }
+ assert.equal(c.getPlaceCenter('0000'),null);assert.equal(c.getPlaceCenter('2635 Aarhus'),null);
+});
+test('local Ishøj search never falls back to Randers, including map contacts',async()=>{
+ const {c,cells,price,ids}=fixture();
+ c.prices=[price('ran',10)];await c.doSearch();
+ assert.equal(c.hasSearched,true);assert.equal(cells.radiusSelect.value,'25');assert.equal(c.priceSearch().rows.length,0);
+ const contacts=ids(c.contactSearch(c.priceSearch()).rows);
+ assert.ok(contacts.includes('ish')&&contacts.includes('local'));assert.ok(!contacts.includes('ran')&&!contacts.includes('dog'));
+ const entries=c.mapSearchEntries();assert.ok(entries.length>0);assert.ok(entries.every(e=>e.contact&&e.business.id!=='ran'));
+ cells.radiusSelect.value='all';assert.deepEqual(ids(c.priceSearch().rows),['ran']);
+});
+test('Korsør excludes Nyborg even when within 25 km in a straight line',async()=>{
+ const {c,cells,price,ids}=fixture();cells.place.value='Korsør';c.prices=[price('nyb',5),price('kor',20),price('ros',30)];await c.doSearch();
+ assert.ok(c.distanceForBusiness(c.businessIndex.get('nyb'))<25);
+ assert.deepEqual(ids(c.priceSearch().rows),['kor']);
+ c.prices=[price('nyb',5),price('ros',30)];assert.deepEqual(ids(c.priceSearch().rows),['ros']);
+ assert.ok(!c.mapSearchEntries().some(e=>e.business.id==='nyb'));
+});
+test('invalid input clears prior results; explicit national search remains possible',async()=>{
+ const {c,cells,price,ids}=fixture();c.prices=[price('ran')];await c.doSearch();cells.place.value='ukendt by';await c.doSearch();
+ assert.equal(c.hasSearched,false);assert.equal(c.userLocation,null);
+ cells.place.value='';cells.radiusSelect.value='all';await c.doSearch();assert.equal(c.hasSearched,true);assert.deepEqual(ids(c.priceSearch().rows),['ran']);
+});
+test('verified URLs, duplicate removal and price/distance sorting',async()=>{
+ const {c,cells,price,ids}=fixture();c.prices=[price('ish',150),price('local',100),{...price('local',100),id:'copy',checked_at:'2026-01-01'},{...price('ish',1),id:'bad',source_url:'javascript:alert(1)'}];await c.doSearch();
+ assert.deepEqual(ids(c.priceSearch().rows),['local','ish']);cells.sortSelect.value='distance';assert.deepEqual(ids(c.priceSearch().rows),['ish','local']);cells.sortSelect.value='desc';assert.deepEqual(ids(c.priceSearch().rows),['ish','local']);
+});
+test('Danish letters in treatment names belong to their correct category',()=>{
+ const {c}=fixture();
+ for(const [name,category] of [['Halthedsundersøgelse','Undersøgelse'],['Røntgen standardoptagelse','Undersøgelse'],['Blodprøve','Undersøgelse'],['Kattebørstning','Pels og pleje'],['Ørerens','Pels og pleje'],['Bad og føn','Pels og pleje'],['Tandrensning inkl. røntgen','Tænder'],['Sundhedsundersøgelse og vaccination','Vaccination'],['Kastration','Operation']])assert.equal(c.treatmentCategory(name),category,name);
+});
