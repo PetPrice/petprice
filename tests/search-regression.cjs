@@ -149,3 +149,39 @@ test('short suburb name suggests full postal town names without guessing the reg
  c.document={createElement(){return {}}};c.updatePlaceSuggestions();
  assert.ok(options.includes('Kongens Lyngby'));assert.equal(c.getPlaceCenter('Lyngby'),null);
 });
+
+test('treatment menu groups identical names across species without losing prices',()=>{
+ const {c,cells,price,ids}=fixture();
+ c.species.push({id:'dog',name:'Hund'},{id:'horse',name:'Hest'},{id:'rabbit',name:'Kanin'});
+ c.treatments=[
+  {id:'cat-v',name:'Vaccination',species_id:'cat'},
+  {id:'dog-v',name:'Vaccination',species_id:'dog'},
+  {id:'dog-v-name',name:'Vaccination hund',species_id:'dog'},
+  {id:'horse-v',name:'Vaccination',species_id:'horse'},
+  {id:'rabbit-v',name:'Vaccination',species_id:'rabbit'},
+  {id:'cat-v-name',name:'Vaccination kat',species_id:'cat'},
+  {id:'dog-rabies',name:'Rabiesvaccination',species_id:'dog'},
+  {id:'dog-v-pack',name:'Vaccination inkl. vaccine',species_id:'dog'},
+  {id:'cat-c',name:'Kastration',species_id:'cat'},
+  {id:'dog-c',name:'Kastration',species_id:'dog'},
+  {id:'cat-e',name:'Aflivning',species_id:'cat'},
+  {id:'dog-e',name:'Aflivning',species_id:'dog'},
+  {id:'cat-cons',name:'Konsultation',species_id:'cat'},
+  {id:'dog-cons',name:'Konsultation',species_id:'dog'},
+  {id:'dog-acute',name:'Akut konsultation',species_id:'dog'}
+ ];
+ c.selectedSpecies='';cells.place.value='';cells.radiusSelect.value='all';
+ const names=category=>Array.from(c.treatmentOptions(category),t=>t.name);
+ assert.deepEqual(names('Vaccination'),['Rabiesvaccination','Vaccination','Vaccination inkl. vaccine']);
+ assert.deepEqual(names('Operation'),['Kastration']);
+ assert.deepEqual(names('Andet'),['Aflivning']);
+ assert.deepEqual(names('Undersøgelse'),['Akut konsultation','Konsultation']);
+ const selected=c.treatmentOptions('Vaccination').find(t=>t.name==='Vaccination');
+ cells.treatmentSelect.value=selected.id;cells.categorySelect.value='Vaccination';
+ c.prices=c.treatments.map((t,i)=>({...price('ish',200+i),id:t.id,treatment_id:t.id,species_id:t.species_id,treatment:{name:t.name,species_id:t.species_id}}));
+ assert.deepEqual(ids(c.priceMatches()).sort(),['cat-v','cat-v-name','dog-v','dog-v-name','horse-v','rabbit-v']);
+ c.selectedSpecies='dog';
+ assert.deepEqual(names('Vaccination'),['Rabiesvaccination','Vaccination','Vaccination inkl. vaccine']);
+ cells.treatmentSelect.value=c.treatmentOptions('Vaccination').find(t=>t.name==='Vaccination').id;
+ assert.deepEqual(ids(c.priceMatches()).sort(),['dog-v','dog-v-name']);
+});
