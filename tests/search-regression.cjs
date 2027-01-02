@@ -20,7 +20,7 @@ const source=[
  section('function hasCoordinates(','async function geocodeOne('),
  section('function businessIdentity(','function contactBusinessCard('),
  section('async function doSearch()',"$('gpsBtn').addEventListener"),
- section('function mapSearchEntries(','function openMap(')
+ section('function mapRadiusNotice(','function openMap(')
 ].join('\n');
 function fixture(){
  const cells={place:{value:'Ishøj',focus(){}},radiusSelect:{value:'25'},sortSelect:{value:'asc'},treatmentSelect:{value:'clip'},categorySelect:{value:''}};
@@ -82,4 +82,19 @@ test('price rows with incompatible or unknown treatment species are never shown'
  assert.deepEqual(ids(c.priceSearch().rows),['valid-fallback','ish']);
  assert.deepEqual(ids(c.dedupePriceRows(c.prices)),['ish','valid-fallback']);
  assert.ok(!c.mapSearchEntries().some(e=>e.business.id==='ran'));
+});
+
+test('Bornholm is a searchable island alias and never includes other regions',async()=>{
+ const {c,cells,price,ids}=fixture();cells.place.value='Bornholm';c.prices=[price('born',150),price('ran',1),price('ish',2),price('nyb',3)];await c.doSearch();
+ assert.equal(c.hasSearched,true);assert.equal(c.getSearchArea(),'bornholm');assert.match(c.status,/Aakirkeby/);
+ assert.deepEqual(ids(c.priceSearch().rows),['born']);assert.ok(c.mapSearchEntries().every(e=>e.business.id==='born'));
+ assert.equal(c.getPlaceCenter('Bornholm').kind,'region');
+});
+
+
+test('expanded map results report the effective price and contact radius',()=>{
+ const {c}=fixture(); c.userLocation=c.getPlaceCenter('Ishøj');
+ assert.equal(c.mapRadiusNotice({rows:[{}],requested:'25',effective:'50'},{rows:[{}],radius:'100'}),'Priser: udvidet til 50 km · Kontaktforslag: udvidet til 100 km');
+ assert.equal(c.mapRadiusNotice({rows:[{}],requested:'25',effective:'25'},{rows:[{}],radius:'25'}),'');
+ assert.equal(c.mapRadiusNotice({rows:[],requested:'25',effective:'25'},{rows:[{}],radius:'area'}),'Kontaktforslag: udvidet til Sjælland og nærliggende øer');
 });
