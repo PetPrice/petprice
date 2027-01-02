@@ -480,11 +480,46 @@ function priceMatches(){
  if(terms.length)out=out.filter(p=>{const b=businessFor(p),t=p.treatment||{},sp=p.species||{};if(/^\d{4}$/.test(raw))return businessPostalCode(b)===raw;return terms.every(term=>norm([b.name,b.category,b.city,b.postal_code,b.address,b.region,b.service_area,t.name,sp.name].join(' ')).includes(term))});
  return dedupePriceRows(out);
 }
-function widerRadii(radius){return ['25','50','100','all'].filter(r=>r==='all'||Number(r)>Number(radius))}
-function radiusLabel(radius){return radius==='all'?'hele Danmark':radius+' km'}
+// Local searches stay in the same Danish geographical area, even on expansion.
+function postalArea(code){
+ const value=String(code??'').trim();if(!/^\d{4}$/.test(value))return '';
+ const n=Number(value);
+ if(n>=3700&&n<=3799)return 'bornholm';
+ if((n>=1000&&n<3700)||(n>=4000&&n<5000)||['0800','0900','0917','0999'].includes(value))return 'zealand';
+ if(n>=5000&&n<6000)return 'funen';
+ if(n>=6000&&n<=9999)return 'jutland';
+ return '';
+}
+const AREA_NAMES={zealand:'Sjælland og nærliggende øer',funen:'Fyn og nærliggende øer',jutland:'Jylland',bornholm:'Bornholm'};
+function nearestPostalArea(point){
+ if(!point)return '';
+ let best=Infinity,area='';
+ for(const [code,row] of Object.entries(POSTAL_CENTERS)){
+  if(Number(code)<1000)continue;
+  const candidate=postalArea(code);if(!candidate)continue;
+  const d=distanceKm(point.latitude,point.longitude,row[0],row[1]);if(d<best){best=d;area=candidate}
+ }
+ return best<=35?area:'';
+}
+function getSearchArea(){
+ if(!userLocation)return '';
+ if(!Object.hasOwn(userLocation,'area'))userLocation.area=postalArea(userLocation.postalCode)||nearestPostalArea(userLocation);
+ return userLocation.area;
+}
+function businessArea(b){
+ const fromPostal=postalArea(businessPostalCode(b));if(fromPostal)return fromPostal;
+ const fromCity=getPlaceCenter(b.city);if(fromCity?.area)return fromCity.area;
+ return '';
+}
+function withinSearchArea(b,radius){
+ if(!userLocation||radius==='all')return true;
+ const area=getSearchArea();return !area||businessArea(b)===area;
+}
+function widerRadii(radius){return ['25','50','100'].filter(r=>Number(r)>Number(radius)).concat(getSearchArea()?['area']:[])}
+function radiusLabel(radius){return radius==='all'?'hele Danmark':radius==='area'?(AREA_NAMES[getSearchArea()]||'samme landsdel'):radius+' km'}
 function priceSearch(){
  const requested=$('radiusSelect').value,sort=$('sortSelect').value,base=priceMatches();
- const within=radius=>!userLocation||radius==='all'?base.slice():base.filter(p=>distanceForBusiness(businessFor(p))<=Number(radius));
+ const within=radius=>!userLocation||radius==='all'?base.slice():base.filter(p=>{const b=businessFor(p);return withinSearchArea(b,radius)&&(radius==='area'||distanceForBusiness(b)<=Number(radius))});
  let effective=requested,rows=within(requested);
  if(userLocation&&requested!=='all'&&!rows.length&&base.length){
   for(const radius of widerRadii(requested)){const matches=within(radius);if(matches.length){effective=radius;rows=matches;break}}
@@ -507,7 +542,7 @@ function card(p){const b=businessFor(p),t=p.treatment||{},sp=p.species||{},id=St
  return `<article class="card price-result"><div><div class="clinic">${esc(b.name||'Virksomhed')}</div><div class="city">${esc(address||b.region||'Danmark')}${esc(distanceLabel(b))}</div><div class="treatment">${esc(t.name||'Behandling')}</div><span class="animaltag">${esc(sp.name||'Dyr')}</span>${businessRating(id)}</div><div class="price">${p.price_type==='from'?'Fra ':''}${amount} kr.<small>${p.price_type==='from'?'Startpris':'Oplyst pris'}</small></div><div class="price-condition${condition?'':' no-condition'}">${esc(condition)}</div><div class="result-meta">${source?'<span class="verified-price">✓ Offentlig prisliste</span>':''}${checked?'Kontrolleret '+esc(checked):''}${source?`<a class="source" href="${esc(source)}" target="_blank" rel="noopener noreferrer">Se prisliste ↗</a>`:''}</div><div class="result-actions"><button type="button" class="btn" data-profile="${esc(id)}" data-selected-price="${esc(p.id)}">Se behandling</button><button class="icon-btn" type="button" aria-label="Følg pris" title="Følg pris" data-price-alert="${esc(p.treatment_id)}" data-alert-species="${esc(p.species_id)}" data-current="${esc(p.amount)}"><span class="bell-icon" aria-hidden="true"></span></button><button class="icon-btn" type="button" aria-label="${favorite?'Fjern favorit':'Gem favorit'}" title="${favorite?'Fjern favorit':'Gem favorit'}" aria-pressed="${favorite}" data-fav="${esc(id)}">${favorite?'♥':'♡'}</button></div></article>`
 }
 function hasCoordinates(b){return b?.latitude!==null&&b?.latitude!==undefined&&b?.latitude!==''&&b?.longitude!==null&&b?.longitude!==undefined&&b?.longitude!==''&&Number.isFinite(Number(b.latitude))&&Number.isFinite(Number(b.longitude))}function distanceKm(lat1,lon1,lat2,lon2){const r=Math.PI/180,dLat=(lat2-lat1)*r,dLon=(lon2-lon1)*r,a=Math.sin(dLat/2)**2+Math.cos(lat1*r)*Math.cos(lat2*r)*Math.sin(dLon/2)**2;return 6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a))}function businessPostalCode(b){const raw=String(b?.postal_code||'').trim();return /^\d{4}$/.test(raw)?raw:((String(b?.address||'').match(/(?:^|,|\s)(\d{4})\s+[A-Za-zÆØÅæøå]/)||[])[1]||'')}
-function getPostalCenter(code){const row=POSTAL_CENTERS[String(code||'')];return row?{latitude:row[0],longitude:row[1],city:row[2],postalCode:String(code),kind:'postal'}:null}
+function getPostalCenter(code){const row=POSTAL_CENTERS[String(code||'')];return row?{latitude:row[0],longitude:row[1],city:row[2],postalCode:String(code),kind:'postal',area:postalArea(code)}:null}
 
 function placeKey(value){return norm(String(value??'').toLocaleLowerCase('da-DK').replace(/å/g,'aa')).replace(/\s+/g,' ')}
 const CITY_CENTERS=new Map();
@@ -528,7 +563,7 @@ function getPlaceCenter(value){
  const latitude=rows.reduce((sum,[,r])=>sum+r[0],0)/rows.length,longitude=rows.reduce((sum,[,r])=>sum+r[1],0)/rows.length;
  // Do not guess if the same town name refers to distant locations.
  if(rows.some(([,r])=>distanceKm(latitude,longitude,r[0],r[1])>25))return null;
- return {latitude,longitude,city:rows[0][1][2],postalCode:null,kind:'city'};
+ return {latitude,longitude,city:rows[0][1][2],postalCode:null,kind:'city',area:postalArea(rows[0][0])||nearestPostalArea({latitude,longitude})};
 }
 function updatePlaceSuggestions(){
  const list=$('placeSuggestions');if(!list)return;list.replaceChildren();
@@ -572,7 +607,7 @@ function getFilteredBusinesses(priceRows=getFiltered(),radius=$('radiusSelect').
  }
  else if(group&&group!=='Andet'&&!care&&!vet)return false;
  if(animal&&Array.isArray(b.species)&&b.species.length&&!b.species.some(s=>norm(s)===animal))return false;
- if(userLocation){const d=distanceForBusiness(b);return Number.isFinite(d)&&(radius==='all'||d<=Number(radius));}
+ if(userLocation){if(!withinSearchArea(b,radius))return false;const d=distanceForBusiness(b);return radius==='all'||radius==='area'||(Number.isFinite(d)&&d<=Number(radius));}
  if(radius!=='all'&&terms.length){const hay=norm([b.name,b.city,b.postal_code,b.address,b.region,b.category].join(' '));return terms.every(t=>hay.includes(t));}
  return true;
  }).sort((a,b)=>(userLocation?distanceForBusiness(a)-distanceForBusiness(b):0)||(a.name||'').localeCompare(b.name||'','da')).filter(b=>{const key=businessIdentity(b);if(seen.has(key))return false;seen.add(key);return true});
@@ -615,8 +650,8 @@ function render(){
  page=Math.min(page,Math.max(0,Math.ceil(all.length/PAGE_SIZE)-1));
  const start=page*PAGE_SIZE,shown=all.slice(start,start+PAGE_SIZE);
  $('count').textContent=all.length.toLocaleString('da-DK')+' priser · '+new Set(all.map(p=>String(p.business_id))).size.toLocaleString('da-DK')+' virksomheder';
- const expansion=result.effective!==result.requested?'<div class="search-expansion" role="status">Ingen dokumenterede priser inden for '+esc(radiusLabel(result.requested))+'. Vi viser i stedet priser i '+esc(radiusLabel(result.effective))+'.</div>':'';
- $('results').innerHTML=expansion+(shown.length?shown.map(card).join(''):'<div class="empty">Ingen dokumenterede priser matcher din søgning. Se relevante virksomheder nedenfor, hvis de findes, eller vælg en anden behandling.</div>');
+ const expansion=result.effective!==result.requested?'<div class="search-expansion" role="status">Ingen dokumenterede priser inden for '+esc(radiusLabel(result.requested))+'. Søgningen er udvidet til '+esc(radiusLabel(result.effective))+'.</div>':'';
+ $('results').innerHTML=expansion+(shown.length?shown.map(card).join(''):'<div class="empty">Ingen dokumenterede priser matcher din søgning. Se relevante lokale virksomheder nedenfor, hvis de findes, eller vælg en anden behandling. Vælg Hele Danmark for at søge på tværs af landsdele.</div>');
  const contacts=contactSearch(result),alternatives=contacts.rows;
  if(alternatives.length){
   const visible=alternatives.slice(0,contactLimit),remaining=alternatives.length-visible.length;
@@ -684,7 +719,7 @@ async function doSearch(){
   if(!point){clearLocation();hasSearched=false;render();setStatus('Vi kunne ikke finde byen eller postnummeret. Vælg et forslag eller prøv et dansk postnummer.',true);$('place').focus();return}
   userLocation=point;gpsActive=false;
   const name=point.postalCode?point.postalCode+' '+point.city:point.city;
-  setStatus(nationwide?'Priser i hele Danmark · Afstande fra '+name+' er omtrentlige.':'Priser nær '+name+' · Afstande er omtrentlige fra '+(point.kind==='city'?'byens':'postnummerets')+' centrum.');
+  setStatus(nationwide?'Priser i hele Danmark · Afstande fra '+name+' er omtrentlige.':'Priser nær '+name+' · Afstande er omtrentlige fra '+(point.kind==='city'?'byens':'postnummerets')+' centrum. Søgningen er begrænset til samme landsdel.');
  }else if(!gpsActive&&nationwide){clearLocation();setStatus('Priser i hele Danmark · Tilføj en by eller et postnummer for at se afstande.');}
  hasSearched=true;page=0;contactLimit=CONTACT_BATCH;setNav('searchNav');render();scrollResults()
 }
