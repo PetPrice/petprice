@@ -551,14 +551,14 @@ for(const [code,row] of Object.entries(POSTAL_CENTERS)){
  const key=placeKey(row[2]);if(!CITY_CENTERS.has(key))CITY_CENTERS.set(key,[]);
  CITY_CENTERS.get(key).push([code,row]);
 }
-const CITY_ALIASES={'københavn':'1050','aarhus':'8000','odense':'5000','aalborg':'9000'};
+const CITY_ALIASES={'københavn':'1050','aarhus':'8000','odense':'5000','aalborg':'9000','bornholm':'3720'};
 function getPlaceCenter(value){
  const raw=String(value??'').trim(),key=placeKey(raw);
  if(/^\d{4}$/.test(raw))return getPostalCenter(raw);
  const combined=raw.match(/^(\d{4})\s+(.+)$/);
  if(combined){const point=getPostalCenter(combined[1]);return point&&(placeKey(point.city)===placeKey(combined[2])||CITY_ALIASES[placeKey(combined[2])]===combined[1])?point:null}
  const alias=Object.hasOwn(CITY_ALIASES,key)?CITY_ALIASES[key]:null;
- if(alias){const point=getPostalCenter(alias);return {...point,city:key==='københavn'?'København':key==='aarhus'?'Aarhus':key==='odense'?'Odense':'Aalborg',postalCode:null,kind:'city'}}
+ if(alias){const point=getPostalCenter(alias);if(!point)return null;if(key==='bornholm')return {...point,city:'Bornholm',postalCode:null,kind:'region'};return {...point,city:key==='københavn'?'København':key==='aarhus'?'Aarhus':key==='odense'?'Odense':'Aalborg',postalCode:null,kind:'city'}}
  const rows=CITY_CENTERS.get(key);if(!rows?.length)return null;
  // A postal town can span several postal districts. Use the approximate center.
  const latitude=rows.reduce((sum,[,r])=>sum+r[0],0)/rows.length,longitude=rows.reduce((sum,[,r])=>sum+r[1],0)/rows.length;
@@ -581,7 +581,7 @@ function updatePlaceSuggestions(){
 }
 function locationForBusiness(b){if(hasCoordinates(b))return {latitude:Number(b.latitude),longitude:Number(b.longitude),kind:'address'};const postal=businessPostalCode(b);return getPostalCenter(postal)}
 function distanceForBusiness(b){const point=locationForBusiness(b);return userLocation&&point?distanceKm(userLocation.latitude,userLocation.longitude,point.latitude,point.longitude):Infinity}
-function distanceLabel(b){if(!userLocation)return '';if(userLocation.postalCode&&businessPostalCode(b)===userLocation.postalCode)return ' · Samme postnr.';const point=locationForBusiness(b),d=distanceForBusiness(b);if(!point||!Number.isFinite(d))return '';const approximate=['postal','city'].includes(userLocation.kind)||point.kind==='postal';return ' · '+(approximate?'ca. ':'')+(d<10?d.toFixed(1).replace('.',','):Math.round(d))+' km'+(point.kind==='postal'?' (postnr.)':' i fugleflugt')}async function geocodeOne(b){
+function distanceLabel(b){if(!userLocation)return '';if(userLocation.postalCode&&businessPostalCode(b)===userLocation.postalCode)return ' · Samme postnr.';const point=locationForBusiness(b),d=distanceForBusiness(b);if(!point||!Number.isFinite(d))return '';const approximate=['postal','city','region'].includes(userLocation.kind)||point.kind==='postal';return ' · '+(approximate?'ca. ':'')+(d<10?d.toFixed(1).replace('.',','):Math.round(d))+' km'+(point.kind==='postal'?' (postnr.)':' i fugleflugt')}async function geocodeOne(b){
  if(hasCoordinates(b))return true;const pc=String(b.postal_code||'').trim(),city=String(b.city||'').trim();if(!b.address||(!pc&&!city))return false;
  const key='pp_geo_v3_'+[b.address,pc,city].join('|');
  try{const cached=JSON.parse(sessionStorage.getItem(key)||'null');if(cached&&Number.isFinite(cached.lat)&&Number.isFinite(cached.lon)){b.latitude=cached.lat;b.longitude=cached.lon;return true}}catch{}
@@ -692,8 +692,8 @@ async function init(){
  }
  const jobs=await Promise.allSettled([
   apiAll('prices?select=id,business_id,treatment_id,species_id,amount,currency,price_type,size_condition,weight_condition,included_services,excluded_services,source_url,checked_at,business:businesses(name,address,postal_code,city,region,website,phone),treatment:treatments(name,species_id),species:animal_species(name)&order=amount.asc,id.asc'),
-  apiAll('businesses?select=id,name,category,address,postal_code,city,region,website,phone,species,services,service_area,latitude,longitude,description,opening_hours,booking_url,instagram_url,facebook_url,profile_image_url,pro_status,owner_user_id,pro_trial_ends_at&order=name.asc,id.asc'),
-  apiAll('business_reviews?select=id,business_id,rating,review_text,reviewer_name,created_at&status=eq.approved&order=created_at.desc,id.asc')
+  apiAll('businesses?select=id,name,category,address,postal_code,city,region,website,phone,species,services,service_area,latitude,longitude,description,opening_hours,booking_url,instagram_url,facebook_url,profile_image_url,pro_status,pro_trial_ends_at&order=name.asc,id.asc'),
+  apiAll('business_reviews?select=id,business_id,rating&status=eq.approved&order=created_at.desc,id.asc')
  ]);
  const names=['priser','virksomheder','anmeldelser'];
  jobs.forEach((job,i)=>{if(job.status==='rejected')console.error('PetPrice '+names[i]+' load failed:',job.reason)});
@@ -720,7 +720,8 @@ async function doSearch(){
   if(!point){clearLocation();hasSearched=false;render();setStatus('Vi kunne ikke finde byen eller postnummeret. Vælg et forslag eller prøv et dansk postnummer.',true);$('place').focus();return}
   userLocation=point;gpsActive=false;
   const name=point.postalCode?point.postalCode+' '+point.city:point.city;
-  setStatus(nationwide?'Priser i hele Danmark · Afstande fra '+name+' er omtrentlige.':'Priser nær '+name+' · Afstande er omtrentlige fra '+(point.kind==='city'?'byens':'postnummerets')+' centrum. Søgningen er begrænset til samme landsdel.');
+  const origin=point.kind==='region'?'Bornholms referencepunkt ved Aakirkeby':(point.kind==='city'?'byens':'postnummerets')+' centrum';
+  setStatus(nationwide?'Priser i hele Danmark · Afstande fra '+(point.kind==='region'?origin:name)+' er omtrentlige.':'Priser nær '+name+' · Afstande er omtrentlige fra '+origin+'. Søgningen er begrænset til samme landsdel.');
  }else if(!gpsActive&&nationwide){clearLocation();setStatus('Priser i hele Danmark · Tilføj en by eller et postnummer for at se afstande.');}
  hasSearched=true;page=0;contactLimit=CONTACT_BATCH;setNav('searchNav');render();scrollResults()
 }
@@ -736,16 +737,18 @@ $('sortSelect').addEventListener('change',()=>{page=0;render()});
 $('prevBtn').addEventListener('click',()=>{page=Math.max(0,page-1);render();scrollResults()});
 $('nextBtn').addEventListener('click',()=>{page++;render();scrollResults()});
 function openFavorites(){setNav('favoritesNav');$('resultsTitle').textContent='Mine favoritter';showFavorites();scrollResults()}
-function mapSearchEntries(result=priceSearch(),limit=40){
+function mapRadiusNotice(result,contacts){const notes=[];if(result.rows.length&&result.effective!==result.requested)notes.push('Priser: udvidet til '+radiusLabel(result.effective));if(contacts.rows.length&&contacts.radius!==result.requested)notes.push('Kontaktforslag: udvidet til '+radiusLabel(contacts.radius));return notes.join(' · ')}
+function mapSearchEntries(result=priceSearch(),limit=40,contacts=contactSearch(result)){
  const seen=new Set(),entries=[];
  const add=(b,contact)=>{const key=businessIdentity(b);if(seen.has(key)||entries.length>=limit)return;seen.add(key);entries.push({business:b,contact})};
  result.rows.forEach(p=>add(businessFor(p),false));
- contactSearch(result).rows.forEach(b=>add(b,true));
+ contacts.rows.forEach(b=>add(b,true));
  return entries;
 }
 function openMap(){setNav('mapNav');viewMode='map';$('resultsTitle').textContent='Kort';$('prevBtn').disabled=true;$('nextBtn').disabled=true;$('pageLabel').textContent='';if(!hasSearched){$('count').textContent='';$('results').innerHTML='<div class="empty">Sammenlign priser først for at se virksomhederne på et kort.</div>';scrollResults();return}
- const entries=mapSearchEntries(),list=entries.map(e=>e.business);$('count').textContent=list.length+' virksomheder på denne liste';if(!list.length){$('results').innerHTML='<div class="empty">Ingen virksomheder matcher din søgning.</div>';scrollResults();return}
- $('results').innerHTML='<section class="map-panel"><div id="mapDisplay"></div><div class="map-choices">'+list.map((b,i)=>'<button type="button" data-map-index="'+i+'" class="map-choice" aria-pressed="false"><span>'+esc(b.name)+'<br><small>'+esc([b.postal_code,b.city].filter(Boolean).join(' '))+esc(distanceLabel(b))+(entries[i].contact?' · Kontakt for pris':'')+'</small></span><strong>Se kort ›</strong></button>').join('')+'</div></section>';
+ const result=priceSearch(),contacts=contactSearch(result),entries=mapSearchEntries(result,40,contacts),list=entries.map(e=>e.business);$('count').textContent=list.length+' virksomheder på denne liste';if(!list.length){$('results').innerHTML='<div class="empty">Ingen virksomheder matcher din søgning.</div>';scrollResults();return}
+ const notice=mapRadiusNotice(result,contacts);
+ $('results').innerHTML=(notice?'<div class="search-expansion" role="status">'+esc(notice)+'</div>':'')+'<section class="map-panel"><div id="mapDisplay"></div><div class="map-choices">'+list.map((b,i)=>'<button type="button" data-map-index="'+i+'" class="map-choice" aria-pressed="false"><span>'+esc(b.name)+'<br><small>'+esc([b.postal_code,b.city].filter(Boolean).join(' '))+esc(distanceLabel(b))+(entries[i].contact?' · Kontakt for pris':'')+'</small></span><strong>Se kort ›</strong></button>').join('')+'</div></section>';
  let activeMapIndex=-1;
  const show=async i=>{activeMapIndex=i;const b=list[i];document.querySelectorAll('[data-map-index]').forEach(x=>x.setAttribute('aria-pressed',String(Number(x.dataset.mapIndex)===i)));const link='<p><a class="btn btn-quiet" href="'+esc(mapLink(b))+'" target="_blank" rel="noopener noreferrer">Åbn kort og rute ↗</a></p>';const panel=$('mapDisplay');if(!panel)return;if(!hasCoordinates(b)){panel.innerHTML='<p class="modal-help">Finder adressen på kortet …</p>'+link;await geocodeOne(b)}if(activeMapIndex!==i||$('mapDisplay')!==panel)return;if(!hasCoordinates(b)){panel.innerHTML='<p class="modal-help">Kortplaceringen kunne ikke bekræftes. Find adressen via kortlinket.</p>'+link;return}const lat=Number(b.latitude),lon=Number(b.longitude),bbox=[lon-.025,lat-.015,lon+.025,lat+.015].join(',');panel.innerHTML='<iframe loading="lazy" title="Kort over '+esc(b.name)+'" src="https://www.openstreetmap.org/export/embed.html?bbox='+encodeURIComponent(bbox)+'&amp;layer=mapnik&amp;marker='+encodeURIComponent(lat+','+lon)+'"></iframe>'+link};
 
