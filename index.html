@@ -221,8 +221,9 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
     <button type="button" class="popular-treatment" data-category="Andet"><span class="popular-icon" aria-hidden="true">•••</span><span>Andet</span><span class="popular-arrow">›</span></button>
   </div>
 </section>
-<section class="searchbox" id="searchBox" aria-label="Søg priser"><select id="animalSelect" aria-label="Vælg dyr" hidden><option value="">Alle dyr</option></select><div class="field legacy-filter-field"><label for="categorySelect">KATEGORI</label><select id="categorySelect"><option value="">Alle kategorier</option><option value="Pels og pleje">Pels og pleje</option><option value="Undersøgelse">Undersøgelse</option><option value="Vaccination">Vaccination</option><option value="Tænder">Tænder</option><option value="Operation">Operation</option><option value="Andet">Andet</option></select></div><div class="field legacy-filter-field"><label for="treatmentSelect">BEHANDLING</label><select id="treatmentSelect"><option value="">Alle behandlinger</option></select></div><div id="selectionSummary" class="selected-summary" aria-live="polite">Alle dyr · Alle behandlinger</div><div class="field"><label for="place">BY ELLER POSTNUMMER</label><input id="place" type="search" inputmode="search" autocomplete="off" list="placeSuggestions" placeholder="Fx Slagelse eller 4200"><datalist id="placeSuggestions"></datalist></div><button class="btn btn-quiet" id="gpsBtn" type="button">Find nær mig</button><div class="field location-filter" id="radiusField"><label for="radiusSelect">AFSTAND (CA. I FUGLEFLUGT)</label><select id="radiusSelect"><option value="25" selected>Inden for 25 km</option><option value="50">Inden for 50 km</option><option value="100">Inden for 100 km</option><option value="all">Hele Danmark</option></select></div><button class="btn" id="searchBtn">Sammenlign priser</button></section>
+<section class="searchbox" id="searchBox" aria-label="Søg priser"><select id="animalSelect" aria-label="Vælg dyr" hidden><option value="">Alle dyr</option></select><div class="field legacy-filter-field"><label for="categorySelect">KATEGORI</label><select id="categorySelect"><option value="">Alle kategorier</option><option value="Pels og pleje">Pels og pleje</option><option value="Undersøgelse">Undersøgelse</option><option value="Vaccination">Vaccination</option><option value="Tænder">Tænder</option><option value="Operation">Operation</option><option value="Andet">Andet</option></select></div><div class="field legacy-filter-field"><label for="treatmentSelect">BEHANDLING</label><select id="treatmentSelect"><option value="">Alle behandlinger</option></select></div><div id="selectionSummary" class="selected-summary" aria-live="polite">Alle dyr · Alle behandlinger</div><div class="field"><label for="place">BY ELLER POSTNUMMER</label><input id="place" type="search" inputmode="search" autocomplete="off" list="placeSuggestions" placeholder="Fx Slagelse eller 4200"><datalist id="placeSuggestions"></datalist></div><button class="btn btn-quiet" id="gpsBtn" type="button" disabled>Find nær mig</button><div class="field location-filter" id="radiusField"><label for="radiusSelect">AFSTAND (CA. I FUGLEFLUGT)</label><select id="radiusSelect"><option value="25" selected>Inden for 25 km</option><option value="50">Inden for 50 km</option><option value="100">Inden for 100 km</option><option value="all">Hele Danmark</option></select></div><button class="btn" id="searchBtn" disabled>Sammenlign priser</button></section>
 <div id="status" class="status" role="status">Forbinder til PetPrice-databasen …</div>
+<div id="dataWarning" class="status error" role="alert" hidden></div>
 
 
 <div class="results-head"><h2 id="resultsTitle">Sammenlign priser</h2><div class="results-tools"><span class="count" id="count">Indlæser priser …</span><label for="sortSelect" class="muted">Sortér</label><select id="sortSelect"><option value="asc">Billigste først</option><option value="desc">Dyreste først</option><option value="distance" disabled>Nærmeste først</option></select></div></div>
@@ -275,10 +276,12 @@ function setStatus(message,isError=false){
  const el=document.getElementById('status');
  if(!el)return;
  el.textContent=String(message||'');
- el.hidden=!isError&&String(message||'').startsWith('Forbundet til PetPrice');
+ el.hidden=!message||(!isError&&String(message||'').startsWith('Forbundet til PetPrice'));
  el.classList.toggle('error',!!isError);
  el.setAttribute('aria-live',isError?'assertive':'polite');
 }
+
+function setDataWarning(message){const el=$('dataWarning');if(!el)return;el.textContent=message||'';el.hidden=!message}
 
 async function api(path){
  const controller=new AbortController();
@@ -328,7 +331,7 @@ function animalPhoto(name){const url=ANIMAL_PHOTOS[name]||ANIMAL_PHOTOS['Andre d
 const $=id=>document.getElementById(id);
 function esc(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
 function norm(value){return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('da-DK').trim()}
-let species=[],treatments=[],prices=[],businesses=[],reviews=[],page=0,selectedSpecies='',userLocation=null,gpsBusy=false,gpsActive=false,hasSearched=false;function readFavorites(){try{const value=JSON.parse(localStorage.getItem('petprice_favorites')||'[]');return Array.isArray(value)?value:[]}catch(error){console.warn('PetPrice favorites unavailable:',error);return[]}}const favorites=new Set(readFavorites());
+let species=[],treatments=[],prices=[],businesses=[],reviews=[],page=0,selectedSpecies='',userLocation=null,gpsBusy=false,gpsActive=false,hasSearched=false,dataLoading=true;function readFavorites(){try{const value=JSON.parse(localStorage.getItem('petprice_favorites')||'[]');return Array.isArray(value)?value:[]}catch(error){console.warn('PetPrice favorites unavailable:',error);return[]}}const favorites=new Set(readFavorites());
 let viewMode='all',businessIndex=new Map(),contactLimit=CONTACT_BATCH,contactQueryKey='';
 
 let claimBusinessId=null;
@@ -644,6 +647,7 @@ function wireProfileButtons(){document.querySelectorAll('[data-profile]').forEac
 function businessCard(b){const id=String(b.id),address=[b.address,[b.postal_code,b.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');return '<article class="card"><div><div class="clinic">'+esc(b.name||'Virksomhed')+'</div><div class="city">'+esc(address||b.region||'Danmark')+esc(distanceLabel(b))+'</div><span class="animaltag">'+esc(b.category||'Dyrevirksomhed')+'</span>'+businessRating(id)+'</div><div class="result-actions"><button class="btn" type="button" data-profile="'+esc(id)+'">Se profil</button><a class="icon-btn" aria-label="Find på kort" href="'+esc(mapLink(b))+'" target="_blank" rel="noopener noreferrer">◇</a><button type="button" class="icon-btn" aria-label="Fjern favorit" data-fav="'+esc(id)+'" aria-pressed="true">♥</button></div></article>'}
 function render(){
  viewMode='all';syncSelection();$('resultsTitle').textContent='Sammenlign priser';
+ if(dataLoading){$('count').textContent='Indlæser priser …';$('results').innerHTML='<div class="loading">Henter aktuelle prisoplysninger …</div>';$('pageLabel').textContent='';$('prevBtn').disabled=true;$('nextBtn').disabled=true;return}
  const key=JSON.stringify([selectedSpecies,$('treatmentSelect').value,$('categorySelect').value,$('place').value,$('radiusSelect').value,userLocation?.latitude,userLocation?.longitude]);
  if(key!==contactQueryKey||!hasSearched){contactLimit=CONTACT_BATCH;contactQueryKey=key}
  if(!hasSearched){$('count').textContent='';$('results').innerHTML='<div class="empty">Vælg dyr og behandling, og tryk på “Sammenlign priser”.</div>';$('pageLabel').textContent='';$('prevBtn').disabled=true;$('nextBtn').disabled=true;return}
@@ -666,53 +670,48 @@ function render(){
 }
 async function init(){
  setStatus('Indlæser dyrearter og behandlinger …');
- try{
-  const sp=await api('animal_species?select=id,name&order=name.asc');
-  if(!Array.isArray(sp)||!sp.length)throw new Error('Dyrelisten er tom eller kan ikke læses.');
-  species=sp;
-  makeAnimalTiles();
- }catch(e){
-  console.error('PetPrice animal species load failed; using verified fallback list:',e);
-  species=FALLBACK_SPECIES;
-  makeAnimalTiles();
-  setStatus('Dyrelisten vises fra lokal reserve. Databaseforbindelsen fejlede: '+e.message,true);
- }
- // Hent behandlinger først, så behandlingsmenuen ikke venter på de store pris- og virksomhedsdata.
- try{
-  const tr=await apiAll('treatments?select=id,species_id,name&order=name.asc,id.asc');
-  treatments=Array.isArray(tr)?tr:[];
-  updateTreatments();
-  renderCategoryTreatments();
-  setStatus('Behandlinger indlæst: '+treatments.length+'. Henter priser og virksomheder …');
- }catch(e){
-  treatments=[];
-  updateTreatments();
-  console.error('PetPrice treatments load failed:',e);
-  setStatus('Behandlingslisten kunne ikke indlæses: '+e.message,true);
- }
- const jobs=await Promise.allSettled([
+ const metadata=Promise.allSettled([
+  api('animal_species?select=id,name&order=name.asc'),
+  apiAll('treatments?select=id,species_id,name&order=name.asc,id.asc')
+ ]);
+ // Start de uafhængige dataforespørgsler samtidig. Menuen vises så snart metadata er klar.
+ const dataJobs= Promise.allSettled([
   apiAll('prices?select=id,business_id,treatment_id,species_id,amount,currency,price_type,size_condition,weight_condition,included_services,excluded_services,source_url,checked_at,business:businesses(name,address,postal_code,city,region,website,phone),treatment:treatments(name,species_id),species:animal_species(name)&order=amount.asc,id.asc'),
   apiAll('businesses?select=id,name,category,address,postal_code,city,region,website,phone,species,services,service_area,latitude,longitude,description,opening_hours,booking_url,instagram_url,facebook_url,profile_image_url,pro_status,pro_trial_ends_at&order=name.asc,id.asc'),
   apiAll('business_reviews?select=id,business_id,rating&status=eq.approved&order=created_at.desc,id.asc')
  ]);
+ const failed=[];
+ const [sp,tr]=await metadata;
+ if(sp.status==='fulfilled'&&Array.isArray(sp.value)&&sp.value.length){species=sp.value}else{
+  console.error('PetPrice animal species load failed:',sp.reason);species=FALLBACK_SPECIES;failed.push('dyrearter (lokal reserve)');
+ }
+ makeAnimalTiles();
+ if(tr.status==='fulfilled'&&Array.isArray(tr.value)&&tr.value.length){treatments=tr.value}else{
+  console.error('PetPrice treatments load failed:',tr.reason);treatments=[];failed.push('behandlinger');
+ }
+ updateTreatments();renderCategoryTreatments();
+ setStatus('Henter priser og virksomheder …');
+ const jobs=await dataJobs;
  const names=['priser','virksomheder','anmeldelser'];
- jobs.forEach((job,i)=>{if(job.status==='rejected')console.error('PetPrice '+names[i]+' load failed:',job.reason)});
+ jobs.forEach((job,i)=>{if(job.status==='rejected'){console.error('PetPrice '+names[i]+' load failed:',job.reason);failed.push(names[i])}});
  prices=jobs[0].status==='fulfilled'?jobs[0].value.filter(priceHasMatchingSpecies):[];
  businesses=jobs[1].status==='fulfilled'?jobs[1].value:[];
  businessIndex=new Map(businesses.map(b=>[String(b.id),b]));
  reviews=jobs[2].status==='fulfilled'?jobs[2].value:[];
- render();
- const failed=jobs.map((x,i)=>x.status==='rejected'?names[i]:null).filter(Boolean);
- setStatus('Forbundet til PetPrice · '+species.length+' dyrearter · '+treatments.length+' behandlinger · '+prices.length.toLocaleString('da-DK')+' prisregistreringer indlæst.'+(failed.length?' Mangler: '+failed.join(', '):''),failed.length>0);
+ dataLoading=false;$('searchBtn').disabled=false;$('gpsBtn').disabled=false;
+ setDataWarning(failed.length?'Ikke alle data kunne indlæses. Mangler: '+failed.join(', ')+'. Resultater kan være ufuldstændige. Genindlæs siden for at prøve igen.':'');
+ if(viewMode==='favorites')showFavorites();else render();
+ setStatus('Forbundet til PetPrice · '+species.length+' dyrearter · '+treatments.length+' behandlinger · '+prices.length.toLocaleString('da-DK')+' prisregistreringer indlæst.');
 }
 // Start dataindlæsning før event-wiring, så en manglende UI-knap ikke blokerer dyrelisten.
-init().then(handleClaimAuthRedirect).catch(error=>{console.error('PetPrice startup failed:',error);setStatus('PetPrice kunne ikke starte korrekt: '+(error?.message||error),true)});
+init().then(handleClaimAuthRedirect).catch(error=>{console.error('PetPrice startup failed:',error);if(dataLoading){dataLoading=false;$('searchBtn').disabled=false;$('gpsBtn').disabled=false;setDataWarning('Data kunne ikke indlæses korrekt. Resultater kan være ufuldstændige. Genindlæs siden for at prøve igen.');render()}setStatus('PetPrice kunne ikke starte korrekt. Prøv at genindlæse siden.',true)});
 
 
 function setNav(id){document.querySelectorAll('.bottom .nav').forEach(n=>{n.classList.toggle('active',n.id===id);if(n.id===id)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')})}
 function clearLocation(){userLocation=null;gpsActive=false;$('gpsBtn').textContent='Find nær mig';syncSelection()}
 function scrollResults(){$('resultsTitle').scrollIntoView({behavior:'smooth',block:'start'})}
 async function doSearch(){
+ if(dataLoading){setStatus('Henter aktuelle prisoplysninger. Vent et øjeblik.');return}
  const raw=$('place').value.trim(),nationwide=$('radiusSelect').value==='all';
  if(!gpsActive&&!raw&&!nationwide){setStatus('Indtast et dansk bynavn eller postnummer, vælg Find nær mig, eller vælg Hele Danmark.',true);$('place').focus();return}
  if(!gpsActive&&raw){
@@ -729,7 +728,7 @@ $('gpsBtn').addEventListener('click',()=>{if(gpsActive){clearLocation();page=0;r
 $('animalSelect').addEventListener('change',e=>chooseSpecies(e.target.value));
 $('categorySelect').addEventListener('change',()=>{$('treatmentSelect').value='';updateTreatments();page=0;render()});
 $('treatmentSelect').addEventListener('change',()=>{page=0;render()});
-$('place').addEventListener('input',()=>{updatePlaceSuggestions();if(userLocation)clearLocation();$('radiusSelect').value='25';hasSearched=false;page=0;render()});
+$('place').addEventListener('input',()=>{updatePlaceSuggestions();if(userLocation)clearLocation();if(!dataLoading)setStatus('');$('radiusSelect').value='25';hasSearched=false;page=0;render()});
 $('place').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();doSearch()}});
 $('searchBtn').addEventListener('click',doSearch);
 $('radiusSelect').addEventListener('change',()=>{page=0;render()});
