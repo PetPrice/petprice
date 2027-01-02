@@ -439,12 +439,12 @@ function renderCategoryTreatments(){
   const list=document.createElement('div');
   list.className='category-treatment-list';
   list.dataset.category=category;
-  const matching=treatments.filter(t=>{const name=norm(t.name);if(selectedSpecies&&String(t.species_id)!==String(selectedSpecies))return false;if(treatmentCategory(t.name)!==category)return false;if(category==='Pels og pleje'&&(name.includes('analkirtel')||name.includes('bamseklip')))return false;return true}).sort((a,b)=>{if(category!=='Pels og pleje')return a.name.localeCompare(b.name,'da');const rank=n=>{n=norm(n);if(n==='negleklip')return 0;if(n==='vask og børstning')return 1;if(n==='vask og føntørring')return 2;if(n==='klip inkl vask og føn')return 3;if(n.startsWith('hundeklip'))return 4;return 10};return rank(a.name)-rank(b.name)||a.name.localeCompare(b.name,'da')});
+  const matching=treatments.filter(t=>{const name=norm(t.name);if(selectedSpecies&&String(t.species_id)!==String(selectedSpecies))return false;if(treatmentCategory(t.name)!==category)return false;return true}).sort((a,b)=>{const rank=t=>{const n=norm(t.name),animal=norm(species.find(s=>String(s.id)===String(t.species_id))?.name||'');const patterns=({'Pels og pleje':[/^hundeklip$|^katteklip$/,/^negleklip$|^kloklip$/,/^trimning$/,/^vask og føntørring$/,/^vask og børstning$/], 'Vaccination':[/^vaccination$|^vaccination (hund|kat|hest|kanin)$/,/basisvaccin|årlig vaccin/,/rabies/,/hvalp|killing/,/revaccin/], 'Operation':animal==='kat'?[/^sterilisation$/,/^kastration$/,/sterilisation/,/kastration/,/operation/]:[/^kastration$/,/^sterilisation$/,/kastration/,/sterilisation/,/operation/], 'Tænder':[/^tandrens(ning)?$/,/tandrasp/,/tandtjek/,/tandudtræk|tandekstraktion/,/tandrøntgen/], 'Undersøgelse':[/^konsultation$/,/akut/,/sundhedstjek|sundhedsundersøgelse/,/blodprøve/,/røntgen/], 'Andet':[/aflivning/,/chipmærkning/,/pas/,/kremering/,/registrering/]})[category]||[];const i=patterns.findIndex(p=>p.test(n));return i<0?100:i};return rank(a)-rank(b)||a.name.localeCompare(b.name,'da')});
   let expanded=false;
   const draw=()=>{
    list.innerHTML='';
    if(!matching.length){list.innerHTML='<span class="category-empty">Ingen behandlinger tilgængelige endnu.</span>';return}
-   const shown=expanded?matching:matching.slice(0,limit);
+   const shown=expanded?matching:matching.slice(0,limit);if(!expanded){const note=document.createElement('span');note.className='category-empty';note.textContent='Anbefalede forslag';list.append(note);}
    shown.forEach(t=>{
     const item=document.createElement('button');
     item.type='button';item.className='category-treatment-item';item.textContent=t.name;item.dataset.treatment=String(t.id);item.setAttribute('aria-pressed',String($('treatmentSelect').value===String(t.id)));
