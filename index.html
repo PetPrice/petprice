@@ -364,7 +364,7 @@ function makeAnimalTiles(){
  select.innerHTML='<option value="">Alle dyr</option>';
  tiles.innerHTML='';
  const byName=new Map(species.filter(sp=>sp&&sp.id&&String(sp.name||'').trim()).map(sp=>[String(sp.name).trim(),sp]));
- const mainNames=['Hund','Kat','Andre dyr','Hest'];
+ const mainNames=['Hund','Kat','Hest','Andre dyr'];
  const main=mainNames.map(name=>byName.get(name)).filter(Boolean);
  const grouped=species.filter(sp=>sp&&sp.id&&String(sp.name||'').trim()&&!mainNames.includes(String(sp.name).trim())).sort((a,b)=>String(a.name).localeCompare(String(b.name),'da'));
  [...main,...grouped].forEach(sp=>{
