@@ -530,7 +530,8 @@ function priceSearch(){
 function getFiltered(){return priceSearch().rows}
 function safeUrl(v){try{const u=new URL(String(v||''));return /^https?:$/.test(u.protocol)?u.href:''}catch{return ''}}
 function businessFor(p){return businessIndex.get(String(p.business_id))||{...p.business,id:p.business_id}}
-function dedupePriceRows(rows){const seen=new Map();for(const p of rows){const key=JSON.stringify([p.business_id,p.species_id,p.treatment_id,Number(p.amount),norm(p.currency),norm(p.price_type),norm(p.size_condition),norm(p.weight_condition),norm(p.included_services),norm(p.excluded_services)]);const previous=seen.get(key);if(!previous||String(p.checked_at||'')>String(previous.checked_at||''))seen.set(key,p)}return [...seen.values()]}
+function priceHasMatchingSpecies(p){const treatmentSpecies=p.treatment?.species_id??treatments.find(t=>String(t.id)===String(p.treatment_id))?.species_id;return treatmentSpecies!=null&&String(treatmentSpecies)===String(p.species_id)}
+function dedupePriceRows(rows){const seen=new Map();for(const p of rows){if(!priceHasMatchingSpecies(p))continue;const key=JSON.stringify([p.business_id,p.species_id,p.treatment_id,Number(p.amount),norm(p.currency),norm(p.price_type),norm(p.size_condition),norm(p.weight_condition),norm(p.included_services),norm(p.excluded_services)]);const previous=seen.get(key);if(!previous||String(p.checked_at||'')>String(previous.checked_at||''))seen.set(key,p)}return [...seen.values()]}
 function syncSelection(){const animal=species.find(x=>String(x.id)===selectedSpecies)?.name||'Alle dyr';const treatment=treatments.find(x=>String(x.id)===$('treatmentSelect').value)?.name||'Alle behandlinger';$('selectionSummary').textContent=animal+' · '+treatment;document.querySelectorAll('[data-treatment]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.treatment===$('treatmentSelect').value)));$('radiusField').hidden=false;const opt=$('sortSelect').querySelector('[value=distance]');opt.disabled=!userLocation;if(!userLocation&&$('sortSelect').value==='distance')$('sortSelect').value='asc'}
 function mapLink(b){return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([b.name,b.address,b.postal_code,b.city,'Danmark'].filter(Boolean).join(' '))}
 function businessRating(id){const rows=reviews.filter(r=>String(r.business_id)===String(id)&&Number.isFinite(Number(r.rating))&&Number(r.rating)>=1&&Number(r.rating)<=5);if(!rows.length)return '';const average=rows.reduce((sum,r)=>sum+Number(r.rating),0)/rows.length;const rounded=Math.round(average);return '<div class="review-rating" aria-label="Kundebedømmelse '+average.toFixed(1).replace('.',',')+' ud af 5">'+('★'.repeat(rounded))+('☆'.repeat(5-rounded))+' <strong>'+average.toFixed(1).replace('.',',')+'/5</strong> <span>('+rows.length+' '+(rows.length===1?'anmeldelse':'anmeldelser')+')</span></div>'}
@@ -690,13 +691,13 @@ async function init(){
   setStatus('Behandlingslisten kunne ikke indlæses: '+e.message,true);
  }
  const jobs=await Promise.allSettled([
-  apiAll('prices?select=id,business_id,treatment_id,species_id,amount,currency,price_type,size_condition,weight_condition,included_services,excluded_services,source_url,checked_at,business:businesses(name,address,postal_code,city,region,website,phone),treatment:treatments(name),species:animal_species(name)&order=amount.asc,id.asc'),
+  apiAll('prices?select=id,business_id,treatment_id,species_id,amount,currency,price_type,size_condition,weight_condition,included_services,excluded_services,source_url,checked_at,business:businesses(name,address,postal_code,city,region,website,phone),treatment:treatments(name,species_id),species:animal_species(name)&order=amount.asc,id.asc'),
   apiAll('businesses?select=id,name,category,address,postal_code,city,region,website,phone,species,services,service_area,latitude,longitude,description,opening_hours,booking_url,instagram_url,facebook_url,profile_image_url,pro_status,owner_user_id,pro_trial_ends_at&order=name.asc,id.asc'),
   apiAll('business_reviews?select=id,business_id,rating,review_text,reviewer_name,created_at&status=eq.approved&order=created_at.desc,id.asc')
  ]);
  const names=['priser','virksomheder','anmeldelser'];
  jobs.forEach((job,i)=>{if(job.status==='rejected')console.error('PetPrice '+names[i]+' load failed:',job.reason)});
- prices=jobs[0].status==='fulfilled'?jobs[0].value:[];
+ prices=jobs[0].status==='fulfilled'?jobs[0].value.filter(priceHasMatchingSpecies):[];
  businesses=jobs[1].status==='fulfilled'?jobs[1].value:[];
  businessIndex=new Map(businesses.map(b=>[String(b.id),b]));
  reviews=jobs[2].status==='fulfilled'?jobs[2].value:[];
